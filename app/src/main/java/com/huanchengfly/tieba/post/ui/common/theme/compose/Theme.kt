@@ -2,6 +2,7 @@ package com.huanchengfly.tieba.post.ui.common.theme.compose
 
 import android.annotation.SuppressLint
 import android.os.Build
+import android.provider.Settings
 import androidx.compose.material.Colors
 import androidx.compose.material.ContentAlpha
 import androidx.compose.material.MaterialTheme
@@ -14,10 +15,18 @@ import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.staticCompositionLocalOf
+import androidx.compose.runtime.compositionLocalOf
+import com.huanchengfly.tieba.post.ui.common.anim.LocalMotionSpeedProfile
+import com.huanchengfly.tieba.post.ui.common.anim.MotionSpeedProfile
 import androidx.compose.ui.graphics.Color
+import androidx.compose.ui.graphics.compositeOver
+import androidx.compose.ui.graphics.luminance
 import androidx.compose.ui.graphics.toArgb
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.unit.Density
 import androidx.datastore.preferences.core.booleanPreferencesKey
+import androidx.datastore.preferences.core.floatPreferencesKey
 import androidx.datastore.preferences.core.stringPreferencesKey
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
@@ -30,6 +39,10 @@ import com.huanchengfly.tieba.post.utils.parseColorHexOrNull
 import com.huanchengfly.tieba.post.utils.compose.darken
 import com.materialkolor.PaletteStyle
 import com.materialkolor.dynamicColorScheme
+import top.yukonga.miuix.kmp.theme.Colors as MiuixColors
+import top.yukonga.miuix.kmp.theme.MiuixTheme
+import top.yukonga.miuix.kmp.theme.darkColorScheme as miuixDarkColorScheme
+import top.yukonga.miuix.kmp.theme.lightColorScheme as miuixLightColorScheme
 
 @Stable
 data class ExtendedColors(
@@ -68,6 +81,18 @@ data class ExtendedColors(
     val placeholder: Color = Color.Unspecified,
 )
 
+/** UI 主题风格：MiUIX（小米 HyperOS 风格）/ Prism（prism_ui 设计令牌移植）。 */
+enum class UiThemeStyle(val key: String) {
+    Miuix("miuix"),
+    Prism("prism");
+
+    companion object {
+        fun fromKey(key: String): UiThemeStyle = if (key == "prism") Prism else Miuix
+    }
+}
+
+val LocalUiThemeStyle = compositionLocalOf { UiThemeStyle.Miuix }
+
 val LocalExtendedColors = staticCompositionLocalOf {
     ExtendedColors(
         ThemeUtil.THEME_DEFAULT,
@@ -81,7 +106,7 @@ fun getColorPalette(
     darkTheme: Boolean,
     extendedColors: ExtendedColors
 ): Colors {
-    val primaryColor = extendedColors.accent
+    val primaryColor = extendedColors.primary
     val secondaryColor = extendedColors.primary
     return if (darkTheme) {
         darkColors(
@@ -483,8 +508,8 @@ private fun getSeedColor(
         isNightMode = isDark,
         primary = scheme.primary,
         onPrimary = scheme.onPrimary,
-        accent = scheme.tertiary,
-        onAccent = scheme.onTertiary,
+        accent = scheme.primary,
+        onAccent = scheme.onPrimary,
         primaryContainer = scheme.primaryContainer,
         onPrimaryContainer = scheme.onPrimaryContainer,
         secondaryContainer = scheme.secondaryContainer,
@@ -519,71 +544,230 @@ private fun getSeedColor(
     )
 }
 
+/**
+ * MiUIX 默认主题色板到项目 ExtendedColors 的桥接。
+ * MiUIX 语义中页面背景使用 surface（Scaffold 默认 containerColor），卡片使用 surfaceContainer。
+ */
+private fun miuixExtendedColors(
+    miuix: MiuixColors,
+    theme: String,
+    isDark: Boolean,
+): ExtendedColors = ExtendedColors(
+    theme = theme,
+    isNightMode = isDark,
+    primary = miuix.primary,
+    onPrimary = miuix.onPrimary,
+    accent = miuix.primary,
+    onAccent = miuix.onPrimary,
+    primaryContainer = miuix.primaryContainer,
+    onPrimaryContainer = miuix.onPrimaryContainer,
+    secondaryContainer = miuix.secondaryContainer,
+    onSecondaryContainer = miuix.onSecondaryContainer,
+    topBar = miuix.surface,
+    onTopBar = miuix.onSurface,
+    onTopBarSecondary = miuix.onSurfaceSecondary,
+    onTopBarActive = miuix.primary,
+    topBarSurface = miuix.surfaceContainer,
+    onTopBarSurface = miuix.onSurfaceContainer,
+    bottomBar = miuix.surfaceContainer,
+    bottomBarSurface = miuix.surfaceContainer,
+    onBottomBarSurface = miuix.onSurfaceContainer,
+    text = miuix.onBackground,
+    // MiUIX 原生次级正文色（浅色 60% 黑 / 深色 50% 白），不使用蓝紫灰 onBackgroundVariant
+    textSecondary = miuix.onSurfaceVariantSummary,
+    textDisabled = miuix.disabledOnSurface,
+    background = miuix.surface,
+    chip = miuix.surfaceContainerHigh,
+    onChip = miuix.onSurface,
+    unselected = miuix.onSurfaceVariantSummary,
+    card = miuix.surfaceContainer,
+    floorCard = miuix.surfaceVariant,
+    divider = miuix.dividerLine,
+    shadow = Color.Black.copy(alpha = if (isDark) 0.4f else 0.15f),
+    indicator = miuix.primary,
+    windowBackground = miuix.surface,
+    placeholder = miuix.surfaceContainerHigh,
+)
+
+/** MiUIX 色板桥接到现有 Material 2 MaterialTheme.Colors。 */
+private fun miuixMaterialColors(miuix: MiuixColors, isDark: Boolean): Colors {
+    return if (isDark) {
+        darkColors(
+            primary = miuix.primary,
+            primaryVariant = miuix.primaryVariant,
+            secondary = miuix.primary,
+            secondaryVariant = miuix.primaryVariant,
+            background = miuix.surface,
+            surface = miuix.surfaceContainer,
+            error = miuix.error,
+            onPrimary = miuix.onPrimary,
+            onSecondary = miuix.onPrimary,
+            onBackground = miuix.onBackground,
+            onSurface = miuix.onSurface,
+            onError = miuix.onError,
+        )
+    } else {
+        lightColors(
+            primary = miuix.primary,
+            primaryVariant = miuix.primaryVariant,
+            secondary = miuix.primary,
+            secondaryVariant = miuix.primaryVariant,
+            background = miuix.surface,
+            surface = miuix.surfaceContainer,
+            error = miuix.error,
+            onPrimary = miuix.onPrimary,
+            onSecondary = miuix.onPrimary,
+            onBackground = miuix.onBackground,
+            onSurface = miuix.onSurface,
+            onError = miuix.onError,
+        )
+    }
+}
+
 @Composable
 fun TiebaLiteTheme(
     content: @Composable () -> Unit
 ) {
     val context = LocalContext.current
     val theme by remember { ThemeUtil.themeState }
-    // 主题键一律只读（写入均由设置页显式操作完成），避免组合期默认值写回 DataStore
-    val isDynamicTheme by context.dataStore.collectPreferenceAsState(
-        key = booleanPreferencesKey("useDynamicColorTheme"),
-        defaultValue = false
-    )
-    val isDarkColorPalette by remember {
-        derivedStateOf {
-            ThemeUtil.isNightMode(theme)
-                    || (ThemeUtil.isTranslucentTheme(theme) && theme.contains("light"))
-        }
-    }
-
-    val useDynamicTheme = isDynamicTheme && Build.VERSION.SDK_INT >= Build.VERSION_CODES.S
-
-    val useSeedTheme by context.dataStore.collectPreferenceAsState(
-        key = booleanPreferencesKey("use_seed_theme"),
-        defaultValue = true
-    )
-    val seedVariant by context.dataStore.collectPreferenceAsState(
-        key = stringPreferencesKey("theme_scheme_variant"),
-        defaultValue = "TonalSpot"
-    )
-    val seedColorPref by context.dataStore.collectPreferenceAsState(
-        key = stringPreferencesKey("custom_primary_color"),
-        defaultValue = "#FF2196F3"
-    )
+    // 深浅色模式仍跟随项目主题设置；色板采用 MiUIX 默认蓝主题（浅色 #3482FF / 深色 #277AF7）
+    val isDark = ThemeUtil.isNightMode(theme)
     val backgroundImagePath by context.dataStore.collectPreferenceAsState(
         key = stringPreferencesKey("translucent_theme_background_path"),
         defaultValue = ""
     )
+    val uiThemeStyleKey by context.dataStore.collectPreferenceAsState(
+        key = stringPreferencesKey("ui_theme_style"),
+        defaultValue = "miuix"
+    )
+    val motionSpeedKey by context.dataStore.collectPreferenceAsState(
+        key = stringPreferencesKey("motion_speed_profile"),
+        defaultValue = "elegant"
+    )
+    val liquidGlassKey by context.dataStore.collectPreferenceAsState(
+        key = stringPreferencesKey("liquid_glass_mode"),
+        defaultValue = "standard"
+    )
+    val tabAnimationKey by context.dataStore.collectPreferenceAsState(
+        key = stringPreferencesKey("tab_animation"),
+        defaultValue = "slide"
+    )
+    val feedCardLayoutKey by context.dataStore.collectPreferenceAsState(
+        key = stringPreferencesKey("feed_card_layout_style"),
+        defaultValue = "classic"
+    )
+    val useSeedTheme by context.dataStore.collectPreferenceAsState(
+        key = booleanPreferencesKey("use_seed_theme"),
+        defaultValue = false
+    )
+    val seedColorHex by context.dataStore.collectPreferenceAsState(
+        key = stringPreferencesKey("custom_primary_color"),
+        defaultValue = "#FF3482FF"
+    )
+    val useMonetTheme by context.dataStore.collectPreferenceAsState(
+        key = booleanPreferencesKey("useDynamicColorTheme"),
+        defaultValue = false
+    )
+    val textScaleFollowSystem by context.dataStore.collectPreferenceAsState(
+        key = booleanPreferencesKey("text_scale_follow_system"),
+        defaultValue = true
+    )
+    val customFontScale by context.dataStore.collectPreferenceAsState(
+        key = floatPreferencesKey("fontScale"),
+        defaultValue = 1.0f
+    )
+    val themeStyle = remember(uiThemeStyleKey) { UiThemeStyle.fromKey(uiThemeStyleKey) }
+    val motionSpeed = remember(motionSpeedKey) { MotionSpeedProfile.fromKey(motionSpeedKey) }
+    val liquidGlassMode = remember(liquidGlassKey) { LiquidGlassMode.fromKey(liquidGlassKey) }
+    val tabAnimationMode = remember(tabAnimationKey) { TabAnimationMode.fromKey(tabAnimationKey) }
+    val feedCardLayoutStyle = remember(feedCardLayoutKey) { FeedCardLayoutStyle.fromKey(feedCardLayoutKey) }
+    val baseDensity = LocalDensity.current
+    val systemFontScale = Settings.System.getFloat(context.contentResolver, Settings.System.FONT_SCALE, 1.0f)
+    val effectiveFontScale = if (textScaleFollowSystem) systemFontScale else customFontScale
 
-    val baseColors = when {
-        ThemeUtil.isTranslucentTheme(theme) -> getThemeColorForTheme(theme)
-        useSeedTheme -> getSeedColor(
-            seedHex = seedColorPref,
-            variantName = seedVariant,
-            isDark = ThemeUtil.isNightMode(theme),
-            isAmoled = theme == ThemeUtil.THEME_AMOLED_DARK,
-            toolbarPrimaryColor = context.appPreferences.toolbarPrimaryColor,
-        )
-        useDynamicTheme -> getDynamicColor(theme, dynamicTonalPalette(context))
-        else -> getThemeColorForTheme(theme)
+    // 主题色彩：显式种子色优先；其次 Monet 动态壁纸取色；默认保持两套主题原生默认主色
+    val monetSeedColor = remember(context) {
+        if (Build.VERSION.SDK_INT >= Build.VERSION_CODES.S) dynamicTonalPalette(context).primary40 else null
     }
-    // 设置界面背景图后，页面底色透明，让背景图从内容层下方透出（卡片仍保持不透明）
-    val extendedColors = if (backgroundImagePath.isNotBlank()) {
-        baseColors.copy(background = Color.Transparent)
-    } else {
-        baseColors
+    val customSeed: Color? = when {
+        useSeedTheme -> Color(parseColorHexOrNull(seedColorHex) ?: 0xFF3482FF.toInt())
+        useMonetTheme && monetSeedColor != null -> monetSeedColor
+        else -> null
     }
 
-    val colors = getColorPalette(isDarkColorPalette, extendedColors)
+    val transparentBg = backgroundImagePath.isNotBlank()
 
-    CompositionLocalProvider(LocalExtendedColors provides extendedColors) {
-        MaterialTheme(
-            colors = colors,
-            typography = Typography,
-            shapes = Shapes,
-            content = content
-        )
+    val palettes = remember(themeStyle, isDark, theme, transparentBg, customSeed) {
+        if (themeStyle == UiThemeStyle.Prism) {
+            val seed = customSeed ?: PrismTokens.seedColor
+            prismThemeColors(isDark, theme, transparentBg, seed)
+        } else {
+            val base = (if (isDark) miuixDarkColorScheme() else miuixLightColorScheme()).copy(
+                // MiUIX 默认 onBackgroundVariant 为蓝紫灰（#8C93B0 / #787E96），会让分组标题等呈紫色调；改为中性灰
+                onBackgroundVariant = if (isDark) Color(0xFF9E9E9E) else Color(0xFF757575),
+            )
+            val base2 = if (customSeed != null) {
+                // 自定义种子色直接作为主色，保留所选亮蓝/原色纯度（避免 TonalSpot 把 #2196F3 压成暗灰蓝 #306088）
+                val onSeed = if (customSeed.luminance() > 0.55f) Color.Black else Color.White
+                val seedTint = customSeed.copy(alpha = if (isDark) 0.24f else 0.12f)
+                    .compositeOver(base.surfaceContainer)
+                val seedDisabled = customSeed.copy(alpha = if (isDark) 0.35f else 0.36f)
+                    .compositeOver(base.surface)
+                base.copy(
+                    primary = customSeed,
+                    onPrimary = onSeed,
+                    primaryVariant = customSeed,
+                    onPrimaryVariant = onSeed,
+                    primaryContainer = seedTint,
+                    onPrimaryContainer = if (customSeed.luminance() > 0.55f) customSeed.darken() else customSeed,
+                    tertiaryContainer = seedTint,
+                    onTertiaryContainer = if (customSeed.luminance() > 0.55f) customSeed.darken() else customSeed,
+                    tertiaryContainerVariant = seedTint,
+                    disabledPrimary = seedDisabled,
+                    disabledPrimaryButton = seedDisabled,
+                    disabledPrimarySlider = seedDisabled,
+                )
+            } else {
+                base
+            }
+            val mc = if (transparentBg) {
+                base2.copy(background = Color.Transparent, surface = Color.Transparent)
+            } else {
+                base2
+            }
+            mc to miuixExtendedColors(mc, theme, isDark)
+        }
+    }
+    val miuixColors = palettes.first
+    val extendedColors = palettes.second
+    val materialColors = remember(miuixColors, isDark) {
+        miuixMaterialColors(miuixColors, isDark)
+    }
+    val materialShapes = if (themeStyle == UiThemeStyle.Prism) PrismShapes else Shapes
+
+    CompositionLocalProvider(
+        LocalMotionSpeedProfile provides motionSpeed,
+        LocalUiThemeStyle provides themeStyle,
+        LocalLiquidGlassMode provides liquidGlassMode,
+        LocalTabAnimationMode provides tabAnimationMode,
+        LocalFeedCardLayoutStyle provides feedCardLayoutStyle,
+        LocalDensity provides Density(baseDensity.density, effectiveFontScale),
+    ) {
+        MiuixTheme(colors = miuixColors) {
+            CompositionLocalProvider(LocalExtendedColors provides extendedColors) {
+                MaterialTheme(
+                    colors = materialColors,
+                    typography = Typography,
+                    shapes = materialShapes,
+                    content = {
+                        content()
+                        com.huanchengfly.tieba.post.utils.FirstLaunchNoticeHost()
+                        com.huanchengfly.tieba.post.utils.LocalFavoriteNoticeHost()
+                        com.huanchengfly.tieba.post.ui.widgets.compose.ShareMenuSheetHost { }
+                    },
+                )
+            }
+        }
     }
 }
 

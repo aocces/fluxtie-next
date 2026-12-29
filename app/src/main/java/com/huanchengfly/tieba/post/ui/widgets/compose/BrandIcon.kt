@@ -18,7 +18,7 @@ import kotlin.math.roundToInt
 
 /**
  * FluxTie 品牌图标渲染组件：直接复用原生 Android Adaptive Icon 矢量图层
- * （viewport 150×150，居中 [25..125] 为 100×100 可见区），通过 1.5× 满铺裁切，
+ * （标准自适应图标 108×108 画布），通过 1.5× 满铺裁切至中心 72×72 安全区，
  * 保证应用内展示（设置页、关于页）与系统桌面图标 100% 像素级一致。
  */
 @Composable
@@ -41,7 +41,7 @@ fun FluxTieBrandIconCanvas(
     Canvas(
         modifier = modifier.clip(shape)
     ) {
-        // 150 / 100 = 1.5f：将 [25..125] 安全区恰好满铺到画布，避免圆角/超椭圆裁切露白边
+        // 108 / 72 = 1.5f：将中心 72×72 自适应安全区恰好满铺到画布，避免圆角/超椭圆裁切露白边
         val fullW = size.width * 1.5f
         val fullH = size.height * 1.5f
         val left = ((size.width - fullW) * 0.5f).roundToInt()

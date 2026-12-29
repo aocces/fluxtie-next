@@ -407,7 +407,11 @@ fun HomePage(
         derivedStateOf { isEmpty && (!isLoggedIn || hasLoaded) }
     }
     val hasTopForum by remember { derivedStateOf { topForums.isNotEmpty() } }
-    val showHistoryForum by remember { derivedStateOf { context.appPreferences.homePageShowHistoryForum && historyForums.isNotEmpty() } }
+    val showHistoryForumPref by com.huanchengfly.tieba.post.rememberPreferenceAsState(
+        key = androidx.datastore.preferences.core.booleanPreferencesKey("homePageShowHistoryForum"),
+        defaultValue = true,
+    )
+    val showHistoryForum = showHistoryForumPref && historyForums.isNotEmpty()
     var listSingle by remember { mutableStateOf(context.appPreferences.listSingle) }
     val isError by remember { derivedStateOf { error != null } }
     val gridCells by remember { derivedStateOf { getGridCells(context, listSingle) } }

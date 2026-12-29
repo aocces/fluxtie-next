@@ -10,6 +10,7 @@ import com.huanchengfly.tieba.post.ui.page.destinations.BlockSettingsPageDestina
 import com.huanchengfly.tieba.post.ui.page.destinations.CustomSettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.HabitSettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.MemeEmoticonPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.MoreSettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.OKSignSettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SettingsPageDestination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
@@ -18,6 +19,7 @@ import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 internal enum class SettingsDestination(val navigate: (DestinationsNavigator, String) -> Unit) {
     SETTINGS({ navigator, anchor -> navigator.navigate(SettingsPageDestination(anchor = anchor)) }),
     CUSTOM({ navigator, anchor -> navigator.navigate(CustomSettingsPageDestination(anchor = anchor)) }),
+    MORE({ navigator, anchor -> navigator.navigate(MoreSettingsPageDestination(anchor = anchor)) }),
     HABIT({ navigator, anchor -> navigator.navigate(HabitSettingsPageDestination(anchor = anchor)) }),
     MEME({ navigator, _ -> navigator.navigate(MemeEmoticonPageDestination) }),
     BLOCK({ navigator, _ -> navigator.navigate(BlockSettingsPageDestination) }),
@@ -73,16 +75,24 @@ internal object SettingsSearchIndex {
         SettingsSearchEntry(R.string.title_about, SettingsDestination.ABOUT, keywords = listOf("版本", "开源")),
 
         // ── 外观设置
+        SettingsSearchEntry(R.string.title_ui_theme_style, SettingsDestination.CUSTOM, keywords = listOf("miuix", "prism", "主题", "皮肤"), anchor = "theme_style"),
+        SettingsSearchEntry(R.string.title_motion_speed, SettingsDestination.CUSTOM, keywords = listOf("优雅", "快速", "动画", "帧率"), anchor = "motion_speed"),
         SettingsSearchEntry(R.string.title_theme_mode, SettingsDestination.CUSTOM, keywords = listOf("深色", "浅色", "夜间", "自动"), anchor = "theme_mode"),
         SettingsSearchEntry(R.string.title_dark_style, SettingsDestination.CUSTOM, keywords = listOf("纯黑", "amoled", "深邃灰"), anchor = "dark_style"),
-        SettingsSearchEntry(R.string.title_theme_color, SettingsDestination.CUSTOM, keywords = listOf("主题色", "种子色", "自定义颜色"), anchor = "theme_color"),
-        SettingsSearchEntry(R.string.title_scheme_style, SettingsDestination.CUSTOM, keywords = listOf("柔和", "中性", "鲜明", "monet"), anchor = "palette_style"),
         SettingsSearchEntry(R.string.settings_app_icon, SettingsDestination.CUSTOM, keywords = listOf("图标", "桌面图标"), anchor = "app_icon"),
-        SettingsSearchEntry(R.string.title_settings_status_bar_darker, SettingsDestination.CUSTOM, keywords = listOf("状态栏"), anchor = "more"),
-        SettingsSearchEntry(R.string.tip_toolbar_primary_color, SettingsDestination.CUSTOM, keywords = listOf("顶栏", "工具栏颜色"), anchor = "more"),
-        SettingsSearchEntry(R.string.settings_forum_single, SettingsDestination.CUSTOM, keywords = listOf("单列", "双列"), anchor = "more"),
-        SettingsSearchEntry(R.string.title_hide_explore, SettingsDestination.CUSTOM, keywords = listOf("动态", "首页"), anchor = "more"),
-        SettingsSearchEntry(R.string.title_floating_bottom_nav, SettingsDestination.CUSTOM, keywords = listOf("底栏", "导航栏"), anchor = "more"),
+        SettingsSearchEntry(R.string.title_settings_status_bar_darker, SettingsDestination.MORE, keywords = listOf("状态栏"), anchor = "general"),
+        SettingsSearchEntry(R.string.tip_toolbar_primary_color, SettingsDestination.MORE, keywords = listOf("顶栏", "工具栏颜色"), anchor = "general"),
+        SettingsSearchEntry(R.string.settings_forum_single, SettingsDestination.MORE, keywords = listOf("单列", "双列"), anchor = "general"),
+        SettingsSearchEntry(R.string.title_hide_explore, SettingsDestination.MORE, keywords = listOf("动态", "首页"), anchor = "general"),
+        SettingsSearchEntry(R.string.title_floating_bottom_nav, SettingsDestination.MORE, keywords = listOf("底栏", "导航栏"), anchor = "general"),
+        SettingsSearchEntry(R.string.title_feed_card_style, SettingsDestination.MORE, keywords = listOf("x", "类x", "卡片", "布局", "信息流", "时间线"), anchor = "card_style"),
+        SettingsSearchEntry(R.string.title_predictive_back, SettingsDestination.MORE, summaryRes = R.string.summary_predictive_back, keywords = listOf("返回", "侧滑", "手势", "predictive"), anchor = "general"),
+
+
+        SettingsSearchEntry(R.string.title_theme_color, SettingsDestination.MORE, keywords = listOf("种子色", "配色", "主题色", "monet"), anchor = "theme_color"),
+        SettingsSearchEntry(R.string.title_tab_animation, SettingsDestination.MORE, keywords = listOf("滑动", "淡入", "切换动画"), anchor = "tab_anim"),
+        SettingsSearchEntry(R.string.title_liquid_glass, SettingsDestination.MORE, keywords = listOf("毛玻璃", "模糊", "无", "标准", "极致"), anchor = "liquid_glass"),
+        SettingsSearchEntry(R.string.title_text_scale, SettingsDestination.MORE, keywords = listOf("文本缩放", "字号", "缩放比例", "百分比"), anchor = "text_scale"),
 
         // ── 使用习惯
         SettingsSearchEntry(R.string.title_auto_hide_bottom_bar, SettingsDestination.HABIT, summaryRes = R.string.tip_auto_hide_bottom_bar_summary, keywords = listOf("底栏", "滚动"), anchor = "browse"),

@@ -582,7 +582,7 @@ private fun getDescText(
     ipAddress: String?
 ): String {
     val texts = listOfNotNull(
-        time?.let { DateTimeUtils.getRelativeTimeString(App.INSTANCE, it) },
+        time?.let { DateTimeUtils.getPostTimeString(App.INSTANCE, it) },
         ipAddress?.takeIf { it.isNotBlank() }?.let { App.INSTANCE.getString(R.string.text_ip_location, it) }
     )
     if (texts.isEmpty()) return ""

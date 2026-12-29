@@ -119,6 +119,12 @@ import com.huanchengfly.tieba.post.arch.wrapImmutable
 import com.huanchengfly.tieba.post.findActivity
 import com.huanchengfly.tieba.post.goToActivity
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.FeedCardLayoutStyle
+import com.huanchengfly.tieba.post.ui.common.theme.compose.LocalFeedCardLayoutStyle
+import com.huanchengfly.tieba.post.ui.common.theme.compose.LocalUiThemeStyle
+import com.huanchengfly.tieba.post.ui.common.theme.compose.UiThemeStyle
+import top.yukonga.miuix.kmp.basic.Card as MiuixCard
+import top.yukonga.miuix.kmp.basic.CardDefaults as MiuixCardDefaults
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.page.photoview.PhotoViewActivity
 import com.huanchengfly.tieba.post.ui.utils.getPhotoViewData
@@ -185,7 +191,7 @@ private fun UserHeader(
         onClick = onClick,
         desc = {
             Text(
-                text = DateTimeUtils.getRelativeTimeString(
+                text = DateTimeUtils.getPostTimeString(
                     context,
                     time.toString()
                 )
@@ -193,8 +199,8 @@ private fun UserHeader(
         },
         content = content,
         modifier = modifier,
-        // 信息流用户名不重要的信息不抢眼：去粗缩小一号（issue #44）
-        nameTextStyle = TextStyle(fontWeight = FontWeight.Normal, fontSize = 12.sp)
+        // 信息流用户名层级（13sp Medium，小于正文 14sp，与标题 17sp 拉开层次）
+        nameTextStyle = TextStyle(fontWeight = FontWeight.Medium, fontSize = 13.sp)
     )
 }
 
@@ -235,7 +241,7 @@ fun UserHeader(
         onClick = onClick,
         desc = (@Composable {
             Text(
-                text = DateTimeUtils.getRelativeTimeString(
+                text = DateTimeUtils.getPostTimeString(
                     context,
                     time.toString()
                 )
@@ -243,8 +249,8 @@ fun UserHeader(
         }).takeIf { time != null },
         content = content,
         modifier = modifier,
-        // 信息流用户名去粗缩小一号（issue #44）
-        nameTextStyle = TextStyle(fontWeight = FontWeight.Normal, fontSize = 12.sp)
+        // 信息流用户名去粗缩小一号（13sp Medium，与正文/标题分层）
+        nameTextStyle = TextStyle(fontWeight = FontWeight.Medium, fontSize = 13.sp)
     )
 }
 
@@ -263,39 +269,48 @@ fun Card(
         if (onClick != null) Modifier.debounceClickable(onClick = onClick) else Modifier
 
     // 紧凑卡片：收窄留白与圆角，单屏容纳更多内容（issue #15）
+    // Prism 主题使用 prism_ui AppCorner.listGroup=26dp 连续圆角，Miuix 主题使用 20dp
+    val isPrism = LocalUiThemeStyle.current == UiThemeStyle.Prism
     val compact = LocalContext.current.appPreferences.compactFeedCard
-    val cardCorner = if (compact) 16.dp else 20.dp
-    val verticalPadding = if (compact) 10.dp else 16.dp
-    val outerHorizontalPadding = if (compact) 6.dp else 8.dp
-    val innerContentPadding = if (compact) PaddingValues(horizontal = 12.dp) else contentPadding
+    val cardCorner = when {
+        compact -> 16.dp
+        isPrism -> 26.dp
+        else -> 20.dp
+    }
+    val verticalPadding = if (compact) 10.dp else 14.dp
+    val outerHorizontalPadding = if (compact) 8.dp else 12.dp
+    val innerHPadding = if (compact) 12.dp else 14.dp
+    val innerVPadding = PaddingValues(horizontal = innerHPadding, vertical = verticalPadding)
+    val miuixCardColors = MiuixCardDefaults.defaultColors(
+        color = ExtendedTheme.colors.card,
+        contentColor = ExtendedTheme.colors.text,
+    )
 
-    val paddingModifier = if (action != null) Modifier.padding(top = verticalPadding)
-    else Modifier.padding(vertical = verticalPadding)
-
-    Column(
-        modifier = cardModifier
-            .then(modifier)
-            // 卡片统一左右边距:上下由列表 spacedBy、左右由此处统一提供
-            .padding(horizontal = outerHorizontalPadding)
-            .clip(RoundedCornerShape(cardCorner))
-            .background(ExtendedTheme.colors.card)
-            // hairline 描边:与背景拉开卡片边界(M3 tonal 语言,无阴影)
-            .border(
-                width = 0.5.dp,
-                color = ExtendedTheme.colors.divider.copy(alpha = 0.6f),
-                shape = RoundedCornerShape(cardCorner)
-            )
-            .then(paddingModifier)
-            .padding(innerContentPadding)
+    // 容器替换为 MiUIX 原生 Card（连续圆角 squircleSurface + 主题 surfaceContainer 色板），
+    // 同时保留原 debounceClickable 防抖点击、header/content/action 三段结构与紧凑模式。
+    MiuixCard(
+        modifier = modifier
+            .then(cardModifier)
+            .padding(horizontal = outerHorizontalPadding),
+        cornerRadius = cardCorner,
+        insideMargin = innerVPadding,
+        colors = miuixCardColors,
     ) {
-        header()
+        Column(Modifier.fillMaxWidth()) {
+            header()
+        }
         Column(
-            verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 8.dp),
-            modifier = Modifier.padding(top = if (compact) 6.dp else 8.dp)
+            verticalArrangement = Arrangement.spacedBy(if (compact) 6.dp else 10.dp),
+            modifier = Modifier
+                .fillMaxWidth()
+                .padding(top = if (compact) 6.dp else 10.dp)
         ) {
             content()
         }
-        action?.invoke(this)
+        if (action != null) {
+            Spacer(modifier = Modifier.height(if (compact) 2.dp else 6.dp))
+            action()
+        }
     }
 }
 
@@ -345,49 +360,61 @@ fun ThreadContent(
     maxLines: Int = 5,
     highlightKeywords: ImmutableList<String> = persistentListOf(),
 ) {
-    val titleColor = if (threadId != null && threadId in LocalReadThreadIds.current) {
-        ExtendedTheme.colors.textSecondary
-    } else {
-        Color.Unspecified
-    }
-    val content = buildAnnotatedString {
-        if (showTitle) {
-            withStyle(style = SpanStyle(fontWeight = FontWeight.Bold, color = titleColor)) {
-                if (isGood) {
-                    withStyle(style = SpanStyle(color = ExtendedTheme.colors.accent)) {
-                        append(stringResource(id = R.string.tip_good))
-                    }
-                    append(" ")
-                }
+    val isRead = threadId != null && threadId in LocalReadThreadIds.current
+    val titleTextColor = if (isRead) ExtendedTheme.colors.textSecondary else ExtendedTheme.colors.text
 
-                if (tabName.isNotBlank()) {
-                    append(tabName)
-                    append(" | ")
-                }
-
-                append(title)
+    val titleAnnotated = buildAnnotatedString {
+        if (isGood) {
+            withStyle(style = SpanStyle(color = ExtendedTheme.colors.primary)) {
+                append(stringResource(id = R.string.tip_good))
+            }
+            append(" ")
+        }
+        if (tabName.isNotBlank()) {
+            withStyle(style = SpanStyle(color = ExtendedTheme.colors.textSecondary)) {
+                append(tabName)
+                append("  ")
             }
         }
-        if (showTitle && showAbstract) {
-            append('\n')
-        }
-        if (showAbstract) {
-            append(abstractText.emoticonString)
-        }
+        append(title)
     }
 
-    HighlightText(
-        text = content,
+    // 标题与摘要分层排版：标题 16sp Medium / 23sp 行高，摘要 14sp 次级色 / 20sp 行高，
+    // 保留 HighlightText 的关键词高亮与贴吧表情内联渲染能力
+    Column(
         modifier = Modifier
             .fillMaxWidth()
             .then(modifier),
-        fontSize = 15.sp,
-        lineSpacing = 0.8.sp,
-        overflow = TextOverflow.Ellipsis,
-        maxLines = maxLines,
-        style = MaterialTheme.typography.body1,
-        highlightKeywords = highlightKeywords
-    )
+        verticalArrangement = Arrangement.spacedBy(if (showTitle && showAbstract) 5.dp else 0.dp),
+    ) {
+        if (showTitle) {
+            HighlightText(
+                text = titleAnnotated,
+                modifier = Modifier.fillMaxWidth(),
+                color = titleTextColor,
+                fontSize = 17.sp,
+                fontWeight = FontWeight.SemiBold,
+                lineHeight = 23.sp,
+                overflow = TextOverflow.Ellipsis,
+                maxLines = if (showAbstract) minOf(maxLines, 2) else maxLines,
+                style = MaterialTheme.typography.body1,
+                highlightKeywords = highlightKeywords,
+            )
+        }
+        if (showAbstract) {
+            HighlightText(
+                text = abstractText.emoticonString,
+                modifier = Modifier.fillMaxWidth(),
+                color = ExtendedTheme.colors.textSecondary,
+                fontSize = 14.sp,
+                lineHeight = 20.sp,
+                overflow = TextOverflow.Ellipsis,
+                maxLines = if (showTitle) minOf(maxLines, 3) else maxLines,
+                style = MaterialTheme.typography.body2,
+                highlightKeywords = highlightKeywords,
+            )
+        }
+    }
 }
 
 @Composable
@@ -970,6 +997,14 @@ fun FeedCard(
     fallbackForum: SimpleForum? = null,
     dislikeAction: @Composable () -> Unit = {},
 ) {
+    if (LocalFeedCardLayoutStyle.current == FeedCardLayoutStyle.TimelineX) {
+        XFeedCardForThreadInfo(item, onClick, onAgree, onClickReply, onClickUser, onClickForum, modifier)
+        return
+    }
+    if (rememberIsLocallyHidden(item.get { threadId }, item.get { author?.id ?: authorId })) {
+        Spacer(modifier = Modifier.fillMaxWidth().height(0.dp))
+        return
+    }
     Card(
         header = {
             item.getNullableImmutable { author }?.let { author ->
@@ -1053,6 +1088,14 @@ fun FeedCard(
     onClickOriginThread: (OriginThreadInfo) -> Unit = {},
     forumAvatar: String? = null,
 ) {
+    if (LocalFeedCardLayoutStyle.current == FeedCardLayoutStyle.TimelineX) {
+        XFeedCardForThreadBean(item, onClick, onAgree, onClickReply, onClickUser, onClickForum, modifier)
+        return
+    }
+    if (rememberIsLocallyHidden(item.get { threadInfo.threadId }, item.get { threadInfo.userId })) {
+        Spacer(modifier = Modifier.fillMaxWidth().height(0.dp))
+        return
+    }
     Card(
         header = {
             UserHeader(
@@ -1109,6 +1152,14 @@ fun FeedCard(
     onClickForum: (name: String) -> Unit = {},
     onClickOriginThread: (OriginThreadInfo) -> Unit = {},
 ) {
+    if (LocalFeedCardLayoutStyle.current == FeedCardLayoutStyle.TimelineX) {
+        XFeedCardForPostInfoList(item, onClick, onAgree, onClickReply, onClickUser, onClickForum, modifier)
+        return
+    }
+    if (rememberIsLocallyHidden(item.get { thread_id }, item.get { user_id })) {
+        Spacer(modifier = Modifier.fillMaxWidth().height(0.dp))
+        return
+    }
     Card(
         header = {
             UserHeader(

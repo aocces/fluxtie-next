@@ -481,7 +481,7 @@ object RetrofitTiebaApi {
             .addConverterFactory(json.asConverterFactory())
             .addConverterFactory(gsonConverterFactory)
             .client(OkHttpClient.Builder().apply {
-//                addInterceptor()
+                addInterceptor(com.huanchengfly.tieba.post.utils.OnlineContentGate.Interceptor)
                 connectionPool(connectionPool)
             }.build())
             .build()
@@ -502,6 +502,7 @@ object RetrofitTiebaApi {
             readTimeout(READ_TIMEOUT, TimeUnit.SECONDS)
             connectTimeout(CONNECT_TIMEOUT, TimeUnit.SECONDS)
             writeTimeout(WRITE_TIMEOUT, TimeUnit.SECONDS)
+            addInterceptor(com.huanchengfly.tieba.post.utils.OnlineContentGate.Interceptor)
             interceptors.forEach {
                 addInterceptor(it)
             }
@@ -528,6 +529,7 @@ object RetrofitTiebaApi {
             readTimeout(READ_TIMEOUT, TimeUnit.SECONDS)
             connectTimeout(CONNECT_TIMEOUT, TimeUnit.SECONDS)
             writeTimeout(WRITE_TIMEOUT, TimeUnit.SECONDS)
+            addInterceptor(com.huanchengfly.tieba.post.utils.OnlineContentGate.Interceptor)
             interceptors.forEach {
                 addInterceptor(it)
             }

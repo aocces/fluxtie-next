@@ -42,6 +42,7 @@ kotlinx-serialization-json = "1.11.0"
 kotlinx-collections-immutable = "0.4.0"
 material-kolor = "5.0.1"
 miuix-blur = "0.9.4"
+miuix-ui = "0.9.4"
 
 glide = "5.0.7"
 okhttp3 = "5.3.2"
@@ -83,8 +84,9 @@ kotlinx-serialization-json = { group = "org.jetbrains.kotlinx", name = "kotlinx-
 kotlinx-collections-immutable = { group = "org.jetbrains.kotlinx", name = "kotlinx-collections-immutable", version.ref = "kotlinx-collections-immutable" }
 material-kolor = { group = "com.materialkolor", name = "material-kolor", version.ref = "material-kolor" }
 
-# Miuix Blur（悬浮底栏液态玻璃）
+# Miuix Blur（悬浮底栏液态玻璃）与 Miuix UI（主题色板/基础组件）
 miuix-blur = { module = "top.yukonga.miuix.kmp:miuix-blur", version.ref = "miuix-blur" }
+miuix-ui = { module = "top.yukonga.miuix.kmp:miuix-ui", version.ref = "miuix-ui" }
 kotlinx-coroutines-core = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-core", version.ref = "kotlinx-coroutines" }
 kotlinx-coroutines-android = { group = "org.jetbrains.kotlinx", name = "kotlinx-coroutines-android", version.ref = "kotlinx-coroutines" }
 

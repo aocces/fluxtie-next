@@ -31,7 +31,7 @@ object EmoticonUtil {
     private val REGEX_WEB = "\\(#(([\u4e00-\u9fa5\\w\u007e])+)\\)"
 
     @RegExp
-    private val REGEX = "#\\((([一-龥\\w~])+)\\)"
+    private val REGEX = "#\\(([^()]{1,40})\\)"
 
     /**
      * 个人表情文本：

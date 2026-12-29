@@ -133,6 +133,7 @@ fun SettingsSearchPage(
 private fun destinationLabel(destination: SettingsDestination): String = when (destination) {
     SettingsDestination.SETTINGS -> "设置"
     SettingsDestination.CUSTOM -> "外观设置"
+    SettingsDestination.MORE -> "更多"
     SettingsDestination.HABIT -> "使用习惯"
     SettingsDestination.MEME -> "表情包管理"
     SettingsDestination.BLOCK -> "屏蔽设置"

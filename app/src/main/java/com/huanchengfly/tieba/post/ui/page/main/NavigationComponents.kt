@@ -22,8 +22,6 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.rememberScrollState
 import androidx.compose.foundation.shape.CircleShape
 import androidx.compose.foundation.verticalScroll
-import androidx.compose.material.BottomNavigation
-import androidx.compose.material.BottomNavigationItem
 import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
 import androidx.compose.material.LocalContentColor
@@ -32,6 +30,23 @@ import androidx.compose.material.NavigationRail
 import androidx.compose.material.NavigationRailItem
 import androidx.compose.material.Surface
 import androidx.compose.material.Text
+import androidx.compose.animation.core.Animatable
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.foundation.interaction.collectIsPressedAsState
+import androidx.compose.foundation.selection.selectable
+import androidx.compose.foundation.selection.selectableGroup
+import androidx.compose.material.Badge
+import androidx.compose.material.BadgedBox
+import androidx.compose.runtime.LaunchedEffect
+import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
+import androidx.compose.runtime.setValue
+import androidx.compose.ui.graphics.graphicsLayer
+import androidx.compose.ui.layout.onSizeChanged
+import androidx.compose.ui.platform.LocalDensity
+import androidx.compose.ui.text.font.FontWeight
+import com.huanchengfly.tieba.post.ui.common.anim.LocalMotionSpeedProfile
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.Search
 import androidx.compose.runtime.Composable
@@ -57,6 +72,8 @@ import androidx.compose.ui.util.fastForEachIndexed
 import com.huanchengfly.tieba.post.R
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedColors
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.LocalUiThemeStyle
+import com.huanchengfly.tieba.post.ui.common.theme.compose.UiThemeStyle
 import com.huanchengfly.tieba.post.ui.common.theme.compose.White
 import com.huanchengfly.tieba.post.ui.utils.MainNavigationContentPosition
 import com.huanchengfly.tieba.post.ui.widgets.compose.AccountNavIcon
@@ -247,7 +264,7 @@ fun NavigationDrawerContent(
                                             .clip(CircleShape)
                                             .align(Alignment.TopEnd)
                                             .background(
-                                                color = MaterialTheme.colors.secondary,
+                                                color = ExtendedTheme.colors.primary,
                                                 shape = CircleShape
                                             ),
                                     )
@@ -371,7 +388,7 @@ fun NavigationRail(
                                         .clip(CircleShape)
                                         .align(Alignment.TopEnd)
                                         .background(
-                                            color = MaterialTheme.colors.secondary,
+                                            color = ExtendedTheme.colors.primary,
                                             shape = CircleShape
                                         ),
                                 )
@@ -414,60 +431,95 @@ fun BottomNavigation(
     navigationItems: ImmutableList<NavigationItem>,
     themeColors: ExtendedColors = ExtendedTheme.colors,
 ) {
-    Column(modifier = Modifier.navigationBarsPadding()) {
-        BottomNavigation(backgroundColor = themeColors.bottomBar, elevation = 0.dp) {
-            navigationItems.fastForEachIndexed { index, navigationItem ->
-                val selected = index == currentPosition
-                BottomNavigationItem(
-                    selected = selected,
-                    onClick = {
-                        if (selected) {
-                            onReselected(index)
-                        } else {
-                            onChangePosition(index)
-                        }
-                        navigationItem.onClick?.invoke()
-                    },
-                    icon = {
-                        Box {
-                            Icon(
-                                painter = rememberAnimatedVectorPainter(
-                                    animatedImageVector = navigationItem.icon(),
-                                    atEnd = selected,
-                                ),
-                                contentDescription = null,
-                                modifier = Modifier.size(24.dp),
-                            )
-                            if (navigationItem.badge) {
+    if (navigationItems.isEmpty()) return
+    val safePosition = currentPosition.coerceIn(0, navigationItems.lastIndex)
+    val isMiuix = LocalUiThemeStyle.current == UiThemeStyle.Miuix
+
+    // 全宽实色底、顶部 0.5dp 细线、4 等分无选中胶囊。
+    // MiUIX 蓝白规范：选中图标与文字统一主色蓝，未选中统一中性灰；
+    // Prism（FlClash 风格）：选中彩色图标 + 深色文字，未选中灰图标 + 灰文字。
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .background(themeColors.bottomBarSurface),
+    ) {
+        Box(
+            modifier = Modifier
+                .fillMaxWidth()
+                .height(0.5.dp)
+                .background(themeColors.divider),
+        )
+        Row(
+            modifier = Modifier
+                .fillMaxWidth()
+                .navigationBarsPadding()
+                .height(60.dp)
+                .selectableGroup(),
+            verticalAlignment = Alignment.CenterVertically,
+        ) {
+            navigationItems.fastForEachIndexed { index, item ->
+                val selected = index == safePosition
+                Column(
+                    modifier = Modifier
+                        .selectable(
+                            selected = selected,
+                            interactionSource = remember { MutableInteractionSource() },
+                            indication = null,
+                            role = androidx.compose.ui.semantics.Role.Tab,
+                            onClick = {
+                                if (selected) onReselected(index) else onChangePosition(index)
+                                item.onClick?.invoke()
+                            },
+                        )
+                        .weight(1f)
+                        .fillMaxHeight(),
+                    verticalArrangement = Arrangement.spacedBy(4.dp, Alignment.CenterVertically),
+                    horizontalAlignment = Alignment.CenterHorizontally,
+                ) {
+                    val icon: @Composable () -> Unit = {
+                        Icon(
+                            painter = rememberAnimatedVectorPainter(
+                                animatedImageVector = item.icon(),
+                                atEnd = selected,
+                            ),
+                            contentDescription = item.title(selected),
+                            // 与 FlClash 非悬浮底栏一致：选中项图标染主题色，未选中染次级灰（避免 AVD 自带纯黑）
+                            tint = if (selected) themeColors.primary else themeColors.textSecondary,
+                            modifier = Modifier.size(24.dp),
+                        )
+                    }
+                    if (item.badge) {
+                        BadgedBox(badge = {
+                            Badge(
+                                backgroundColor = themeColors.primary,
+                                contentColor = themeColors.onPrimary,
+                            ) {
                                 Text(
-                                    textAlign = TextAlign.Center,
-                                    fontSize = 10.sp,
-                                    color = White,
-                                    text = navigationItem.badgeText ?: "",
-                                    modifier = Modifier
-                                        .size(14.dp)
-                                        .clip(CircleShape)
-                                        .align(Alignment.TopEnd)
-                                        .background(
-                                            color = MaterialTheme.colors.secondary,
-                                            shape = CircleShape
-                                        ),
+                                    text = item.badgeText.orEmpty(),
+                                    style = MaterialTheme.typography.caption,
                                 )
                             }
-                        }
-                    },
-                    label = { BottomNavigationLabel(navigationItem.title(selected)) },
-                    selectedContentColor = MaterialTheme.colors.secondary,
-                    unselectedContentColor = themeColors.unselected,
-                )
+                        }) { icon() }
+                    } else {
+                        icon()
+                    }
+                    Text(
+                        text = item.title(selected),
+                        fontSize = 12.sp,
+                        lineHeight = 15.sp,
+                        fontWeight = if (selected) FontWeight.Medium else FontWeight.Normal,
+                        color = when {
+                            !selected -> themeColors.textSecondary
+                            isMiuix -> themeColors.primary
+                            else -> themeColors.text
+                        },
+                        maxLines = 1,
+                        overflow = TextOverflow.Ellipsis,
+                    )
+                }
             }
         }
     }
-}
-
-@Composable
-private fun BottomNavigationLabel(label: String) {
-    Text(label, maxLines = 1, overflow = TextOverflow.Ellipsis)
 }
 
 @Immutable

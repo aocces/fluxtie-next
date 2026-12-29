@@ -5,6 +5,38 @@ import androidx.compose.animation.core.FastOutSlowInEasing
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.SpringSpec
 import androidx.compose.animation.core.spring
+import androidx.compose.runtime.compositionLocalOf
+
+/** 动画速率档位：优雅（舒展顺滑）/ 快速（干脆利落）。 */
+enum class MotionSpeedProfile(val key: String) {
+    Elegant("elegant"),
+    Fast("fast");
+
+    val pageSlideDuration: Int get() = if (this == Elegant) 340 else 200
+    val pageFadeDuration: Int get() = if (this == Elegant) 260 else 150
+    val pageFadeOutDuration: Int get() = if (this == Elegant) 260 else 150
+    /**
+     * 弹栈/预测性返回基础时长。
+     * navigation 的 SeekableTransitionState 在松手后按剩余/已滑比例缩放时长（(1-p)*T 或 p*T），
+     * 因此基础总时长 T 需要高于普通进入时长，避免快速甩动后收尾只剩几十毫秒。
+     */
+    val pagePopSlideDuration: Int get() = if (this == Elegant) 560 else 320
+    val pagePopFadeDuration: Int get() = if (this == Elegant) 400 else 220
+    val dropdownEnterDuration: Int get() = if (this == Elegant) 260 else 170
+    val dropdownExitDuration: Int get() = if (this == Elegant) 180 else 115
+    val tabFadeInDuration: Int get() = if (this == Elegant) 170 else 100
+    val tabFadeOutDuration: Int get() = if (this == Elegant) 110 else 65
+    val dockSpringStiffness: Float get() = if (this == Elegant) 340f else 640f
+    val dockSpringDamping: Float get() = if (this == Elegant) 0.88f else 0.92f
+    val pressSpringStiffness: Float get() = if (this == Elegant) 420f else 750f
+
+    companion object {
+        fun fromKey(key: String): MotionSpeedProfile =
+            if (key == "fast") Fast else Elegant
+    }
+}
+
+val LocalMotionSpeedProfile = compositionLocalOf { MotionSpeedProfile.Elegant }
 
 /**
  * 全项目动效口径单一来源（MotionTokens）。

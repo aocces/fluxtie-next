@@ -19,6 +19,7 @@ object LiteApi {
             .addConverterFactory(NullOnEmptyConverterFactory())
             .addConverterFactory(GsonConverterFactory.create())
             .client(OkHttpClient.Builder().apply {
+                addInterceptor(com.huanchengfly.tieba.post.utils.OnlineContentGate.Interceptor)
                 addInterceptor(
                     CommonHeaderInterceptor(
                         Header.USER_AGENT to { System.getProperty("http.agent") },

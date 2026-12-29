@@ -11,6 +11,10 @@ import dagger.hilt.android.qualifiers.ApplicationContext
 import dagger.hilt.components.SingletonComponent
 import javax.inject.Singleton
 
+private val MIGRATION_42_43 = Migration(42, 43) { db ->
+    db.execSQL("CREATE TABLE IF NOT EXISTS `local_favorite_thread` (`threadId` INTEGER NOT NULL PRIMARY KEY, `firstPostId` INTEGER NOT NULL, `title` TEXT NOT NULL, `abstractText` TEXT NOT NULL, `authorName` TEXT NOT NULL, `authorNickname` TEXT NOT NULL, `authorPortrait` TEXT NOT NULL, `authorUid` INTEGER NOT NULL, `forumName` TEXT NOT NULL, `forumId` INTEGER NOT NULL, `coverUrl` TEXT NOT NULL, `replyNum` INTEGER NOT NULL, `agreeNum` INTEGER NOT NULL, `shareNum` INTEGER NOT NULL, `viewNum` INTEGER NOT NULL, `savedAt` INTEGER NOT NULL)")
+}
+
 private val MIGRATION_40_41 = Migration(40, 41) { db ->
     db.execSQL("CREATE TABLE IF NOT EXISTS `meme_emoticon` (`id` INTEGER NOT NULL PRIMARY KEY AUTOINCREMENT, `uid` TEXT NOT NULL, `picId` TEXT NOT NULL, `pkgId` TEXT NOT NULL, `picUrl` TEXT NOT NULL, `thumbnail` TEXT, `width` INTEGER NOT NULL, `height` INTEGER NOT NULL, `type` INTEGER NOT NULL, `orderId` INTEGER NOT NULL, `addedTime` INTEGER NOT NULL)")
     db.execSQL("CREATE UNIQUE INDEX IF NOT EXISTS `index_meme_emoticon_uid_picId_pkgId_type` ON `meme_emoticon` (`uid`, `picId`, `pkgId`, `type`)")
@@ -80,7 +84,7 @@ private val MIGRATION_38_39 = Migration(38, 39) { db ->
 @InstallIn(SingletonComponent::class)
 object DatabaseModule {
     /** 供迁移测试使用：迁移路径与线上构建必须完全一致 */
-    val ALL_MIGRATIONS = arrayOf(MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42)
+    val ALL_MIGRATIONS = arrayOf(MIGRATION_38_39, MIGRATION_39_40, MIGRATION_40_41, MIGRATION_41_42, MIGRATION_42_43)
 
     @Provides
     @Singleton

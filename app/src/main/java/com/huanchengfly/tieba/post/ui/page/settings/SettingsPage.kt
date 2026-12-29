@@ -3,6 +3,7 @@ package com.huanchengfly.tieba.post.ui.page.settings
 import android.content.Intent
 import android.net.Uri
 import android.provider.Settings
+import androidx.compose.foundation.background
 import androidx.compose.foundation.clickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
@@ -13,16 +14,25 @@ import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
 import androidx.compose.foundation.layout.Spacer
 import androidx.compose.foundation.layout.fillMaxSize
+import androidx.compose.foundation.layout.fillMaxWidth
+import androidx.compose.foundation.layout.heightIn
 import androidx.compose.foundation.layout.padding
 import androidx.compose.foundation.layout.size
 import androidx.compose.foundation.LocalIndication
 import androidx.compose.foundation.lazy.LazyColumn
 import androidx.compose.foundation.lazy.rememberLazyListState
+import androidx.compose.foundation.shape.RoundedCornerShape
 import androidx.compose.material.Icon
 import androidx.compose.material.LocalContentColor
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
+import androidx.compose.material.icons.rounded.Person
+import androidx.compose.material.icons.rounded.Palette
+import androidx.compose.material.icons.rounded.AutoAwesome
+import androidx.compose.material.icons.rounded.Widgets
+import androidx.compose.material.icons.rounded.Tune
+import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.outlined.CloudDownload
 import androidx.compose.material.icons.outlined.Schedule
 import androidx.compose.material.icons.outlined.DeleteOutline
@@ -49,6 +59,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.res.vectorResource
 import androidx.compose.ui.text.font.FontWeight
 import androidx.compose.ui.unit.dp
+import androidx.compose.ui.unit.sp
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import com.huanchengfly.tieba.post.ui.page.settings.components.settingsListContentPadding
 import com.huanchengfly.tieba.post.R
@@ -71,6 +82,7 @@ import com.huanchengfly.tieba.post.ui.page.settings.components.CardDivider
 import com.huanchengfly.tieba.post.ui.page.settings.components.ListSettingRow
 import com.huanchengfly.tieba.post.ui.page.settings.components.SectionLabel
 import com.huanchengfly.tieba.post.ui.page.settings.components.SettingRow
+import com.huanchengfly.tieba.post.ui.page.settings.components.SettingsTopBar
 import com.huanchengfly.tieba.post.ui.page.settings.components.SwitchSettingRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
@@ -121,16 +133,9 @@ fun SettingsPage(
         MyScaffold(
             backgroundColor = Color.Transparent,
             topBar = {
-                TitleCentredToolbar(
-                    title = {
-                        Text(
-                            text = stringResource(id = R.string.title_settings),
-                            fontWeight = FontWeight.Bold, style = MaterialTheme.typography.h6
-                        )
-                    },
-                    navigationIcon = {
-                        BackNavigationIcon(onBackPressed = { navigator.navigateUp() })
-                    },
+                SettingsTopBar(
+                    title = stringResource(id = R.string.title_settings),
+                    onBack = { navigator.navigateUp() },
                     actions = {
                         Box(
                             modifier = Modifier
@@ -187,7 +192,7 @@ fun SettingsPage(
             ) {
                 // ── 账号
                 item(key = "account_label") {
-                    SectionLabel(text = stringResource(id = R.string.title_settings_group_account))
+                    SectionLabel(text = stringResource(id = R.string.title_settings_group_account), icon = Icons.Rounded.Person)
                 }
                 item(key = "account") {
                     AppearanceCard {
@@ -197,7 +202,7 @@ fun SettingsPage(
 
                 // ── 个性化
                 item(key = "personal_label") {
-                    SectionLabel(text = stringResource(id = R.string.title_settings_group_personal))
+                    SectionLabel(text = stringResource(id = R.string.title_settings_group_personal), icon = Icons.Rounded.Palette)
                 }
                 item(key = "personal") {
                     AppearanceCard {
@@ -205,28 +210,31 @@ fun SettingsPage(
                             icon = ImageVector.vectorResource(id = R.drawable.ic_brush_black_24dp),
                             title = stringResource(id = R.string.title_settings_custom),
                             summary = stringResource(id = R.string.summary_settings_custom),
-                            onClick = { navigator.navigate(CustomSettingsPageDestination()) }
+                            onClick = { navigator.navigate(CustomSettingsPageDestination()) },
+                            iconBackground = MiuiIconYellow,
                         )
                         CardDivider()
                         SettingRow(
                             icon = ImageVector.vectorResource(id = R.drawable.ic_dashboard_customize_black_24),
                             title = stringResource(id = R.string.title_settings_read_habit),
                             summary = stringResource(id = R.string.summary_settings_habit),
-                            onClick = { navigator.navigate(HabitSettingsPageDestination()) }
+                            onClick = { navigator.navigate(HabitSettingsPageDestination()) },
+                            iconBackground = MiuiIconGreen,
                         )
                         CardDivider()
                         SettingRow(
                             icon = Icons.Outlined.EmojiEmotions,
                             title = stringResource(id = R.string.title_meme_emoticon),
                             summary = stringResource(id = R.string.summary_meme_emoticon),
-                            onClick = { navigator.navigate(MemeEmoticonPageDestination) }
+                            onClick = { navigator.navigate(MemeEmoticonPageDestination) },
+                            iconBackground = MiuiIconTeal,
                         )
                     }
                 }
 
                 // ── 内容与浏览
                 item(key = "content_label") {
-                    SectionLabel(text = stringResource(id = R.string.title_settings_group_content))
+                    SectionLabel(text = stringResource(id = R.string.title_settings_group_content), icon = Icons.Rounded.Widgets)
                 }
                 item(key = "content") {
                     AppearanceCard {
@@ -234,7 +242,8 @@ fun SettingsPage(
                             icon = ImageVector.vectorResource(id = R.drawable.ic_settings_block),
                             title = stringResource(id = R.string.title_block_settings),
                             summary = stringResource(id = R.string.summary_block_settings),
-                            onClick = { navigator.navigate(BlockSettingsPageDestination) }
+                            onClick = { navigator.navigate(BlockSettingsPageDestination) },
+                            iconBackground = MiuiIconRed,
                         )
                         CardDivider()
                         SwitchSettingRow(
@@ -244,6 +253,7 @@ fun SettingsPage(
                             summaryOff = stringResource(id = R.string.tip_use_webview),
                             key = "use_webview",
                             defaultValue = true,
+                            iconBackground = MiuiIconBlue,
                         )
                         CardDivider()
                         SwitchSettingRow(
@@ -254,13 +264,14 @@ fun SettingsPage(
                             key = "use_custom_tabs",
                             defaultValue = true,
                             enabled = !useWebView,
+                            iconBackground = MiuiIconCyan,
                         )
                     }
                 }
 
                 // ── 功能
                 item(key = "feature_label") {
-                    SectionLabel(text = stringResource(id = R.string.title_settings_group_feature))
+                    SectionLabel(text = stringResource(id = R.string.title_settings_group_feature), icon = Icons.Rounded.AutoAwesome)
                 }
                 item(key = "feature") {
                     AppearanceCard {
@@ -268,14 +279,15 @@ fun SettingsPage(
                             icon = ImageVector.vectorResource(id = R.drawable.ic_rocket_launch_black_24),
                             title = stringResource(id = R.string.title_oksign),
                             summary = stringResource(id = R.string.summary_settings_oksign),
-                            onClick = { navigator.navigate(OKSignSettingsPageDestination) }
+                            onClick = { navigator.navigate(OKSignSettingsPageDestination) },
+                            iconBackground = MiuiIconOrange,
                         )
                     }
                 }
 
                 // ── 通用
                 item(key = "general_label") {
-                    SectionLabel(text = stringResource(id = R.string.title_settings_group_general))
+                    SectionLabel(text = stringResource(id = R.string.title_settings_group_general), icon = Icons.Rounded.Tune)
                 }
                 item(key = "general") {
                     AppearanceCard {
@@ -293,7 +305,8 @@ fun SettingsPage(
                                         context.getString(R.string.toast_clear_picture_cache_success)
                                     )
                                 }
-                            }
+                            },
+                            iconBackground = MiuiIconTeal,
                         )
                         CardDivider()
                         SwitchSettingRow(
@@ -302,6 +315,7 @@ fun SettingsPage(
                             summary = stringResource(id = R.string.tip_clear_cache_on_exit_summary),
                             key = "clear_cache_on_exit",
                             defaultValue = false,
+                            iconBackground = MiuiIconGray,
                         )
                         CardDivider()
                         SettingRow(
@@ -318,7 +332,8 @@ fun SettingsPage(
                                                 Intent.FLAG_ACTIVITY_EXCLUDE_FROM_RECENTS
                                     )
                                 )
-                            }
+                            },
+                            iconBackground = MiuiIconBlue,
                         )
                         CardDivider()
                         SwitchSettingRow(
@@ -328,6 +343,7 @@ fun SettingsPage(
                             summaryOff = stringResource(id = R.string.tip_auto_check_update_off),
                             key = "auto_check_update",
                             defaultValue = true,
+                            iconBackground = MiuiIconGreen,
                         )
                         if (context.appPreferences.autoCheckUpdate) {
                             CardDivider()
@@ -344,6 +360,7 @@ fun SettingsPage(
                                 ),
                                 defaultValue = "0",
                                 key = "auto_check_interval_days",
+                                iconBackground = MiuiIconTeal,
                             )
                             CardDivider()
                             SwitchSettingRow(
@@ -352,6 +369,7 @@ fun SettingsPage(
                                 summary = stringResource(id = R.string.tip_auto_download_update),
                                 key = "auto_download_update",
                                 defaultValue = false,
+                                iconBackground = MiuiIconBlue,
                             )
                         }
                     }
@@ -361,6 +379,17 @@ fun SettingsPage(
     }
 }
 
+// 小米 HyperOS 设置图标色板（真机实测：蓝 #3482FF、红 #FA382E、黄 #FFBB0F、绿 #1DCD3A）
+private val MiuiIconBlue = Color(0xFF3482FF)
+private val MiuiIconRed = Color(0xFFFA382E)
+private val MiuiIconYellow = Color(0xFFFFBB0F)
+private val MiuiIconGreen = Color(0xFF1DCD3A)
+private val MiuiIconPurple = Color(0xFF7B61FF)
+private val MiuiIconOrange = Color(0xFFFF7D00)
+private val MiuiIconCyan = Color(0xFF00A8E8)
+private val MiuiIconTeal = Color(0xFF00BFA5)
+private val MiuiIconGray = Color(0xFF8E8E93)
+
 @Composable
 private fun AccountRow(account: Account?) {
     val navigator = LocalNavigator.current
@@ -368,7 +397,8 @@ private fun AccountRow(account: Account?) {
         verticalAlignment = Alignment.CenterVertically,
         horizontalArrangement = Arrangement.spacedBy(16.dp),
         modifier = Modifier
-            .fillMaxSize()
+            .fillMaxWidth()
+            .heightIn(min = 56.dp)
             .clickable(
                 interactionSource = remember { MutableInteractionSource() },
                 indication = null,
@@ -391,7 +421,8 @@ private fun AccountRow(account: Account?) {
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(id = R.string.title_account_manage),
-                    style = MaterialTheme.typography.subtitle1
+                    fontSize = 17.sp,
+                    lineHeight = 23.sp,
                 )
                 Text(
                     text = stringResource(
@@ -403,16 +434,25 @@ private fun AccountRow(account: Account?) {
                 )
             }
         } else {
-            Icon(
-                imageVector = Icons.Rounded.AccountCircle,
-                contentDescription = null,
-                tint = ExtendedTheme.colors.textSecondary,
-                modifier = Modifier.size(24.dp)
-            )
+            Box(
+                modifier = Modifier
+                    .size(28.dp)
+                    .clip(RoundedCornerShape(8.dp))
+                    .background(MiuiIconBlue),
+                contentAlignment = Alignment.Center,
+            ) {
+                Icon(
+                    imageVector = Icons.Rounded.AccountCircle,
+                    contentDescription = null,
+                    tint = Color.White,
+                    modifier = Modifier.size(18.dp)
+                )
+            }
             Column(modifier = Modifier.weight(1f)) {
                 Text(
                     text = stringResource(id = R.string.title_account_manage),
-                    style = MaterialTheme.typography.subtitle1
+                    fontSize = 17.sp,
+                    lineHeight = 23.sp,
                 )
                 Text(
                     text = stringResource(id = R.string.summary_not_logged_in),
@@ -421,5 +461,11 @@ private fun AccountRow(account: Account?) {
                 )
             }
         }
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
+            contentDescription = null,
+            tint = if (ExtendedTheme.colors.isNightMode) Color(0xFF666666) else Color(0xFFB2B2B2),
+            modifier = Modifier.size(20.dp)
+        )
     }
 }

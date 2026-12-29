@@ -365,7 +365,7 @@ fun UserPostItem(
                             )
 
                             Text(
-                                text = DateTimeUtils.getRelativeTimeString(
+                                text = DateTimeUtils.getPostTimeString(
                                     LocalContext.current,
                                     it.createTime
                                 ),

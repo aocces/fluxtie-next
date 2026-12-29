@@ -41,7 +41,7 @@ fun Button(
     border: BorderStroke? = null,
     colors: ButtonColors = ButtonDefaults.buttonColors(
         backgroundColor = ExtendedTheme.colors.primary,
-        contentColor = ExtendedTheme.colors.onAccent
+        contentColor = ExtendedTheme.colors.onPrimary
     ),
     contentPadding: PaddingValues = ButtonDefaults.ContentPadding,
     content: @Composable RowScope.() -> Unit

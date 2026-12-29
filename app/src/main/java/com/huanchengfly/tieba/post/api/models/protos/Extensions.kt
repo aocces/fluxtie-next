@@ -44,10 +44,7 @@ val ThreadInfo.abstractText: String
     get() = richAbstract.joinToString(separator = "") {
         when (it.type) {
             0,40 -> it.text.replace(Regex(" {2,}"), " ")
-            2 -> {
-                EmoticonManager.registerEmoticon(it.text, it.c)
-                "#(${it.c})"
-            }
+            2 -> EmoticonManager.emoticonMarkup(it.text, it.c)
             else -> ""
         }
     }
@@ -56,10 +53,7 @@ val PostInfoList.abstractText: String
     get() = rich_abstract.joinToString(separator = "") {
         when (it.type) {
             0 -> it.text.replace(Regex(" {2,}"), " ")
-            2 -> {
-                EmoticonManager.registerEmoticon(it.text, it.c)
-                "#(${it.c})"
-            }
+            2 -> EmoticonManager.emoticonMarkup(it.text, it.c)
 
             else -> ""
         }
@@ -252,11 +246,7 @@ val List<PbContent>.renders: ImmutableList<PbContentRender>
                 }
 
                 2 -> {
-                    EmoticonManager.registerEmoticon(
-                        it.text,
-                        it.c
-                    )
-                    val emoticonText = "#(${it.c})".emoticonString
+                    val emoticonText = EmoticonManager.emoticonMarkup(it.text, it.c).emoticonString
                     renders.appendText(emoticonText)
                 }
 

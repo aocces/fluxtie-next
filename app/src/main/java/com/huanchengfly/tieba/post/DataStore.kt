@@ -18,6 +18,7 @@ import androidx.datastore.preferences.preferencesDataStore
 import androidx.preference.PreferenceDataStore
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.MainScope
+import kotlinx.coroutines.flow.distinctUntilChanged
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.map
 import kotlinx.coroutines.launch
@@ -85,14 +86,12 @@ fun <T> rememberPreferenceAsState(
     defaultValue: T
 ): State<T> {
     val dataStore = LocalContext.current.dataStore
-    val state = remember { mutableStateOf(defaultValue) }
-
-    // 纯读取：一次性读盘，不写回也不持续收集
-    LaunchedEffect(Unit) {
-        state.value = dataStore.data.first()[key] ?: defaultValue
-    }
-
-    return state
+    // 纯读取：持续收集 DataStore 流（只读不写回，不会触发 issue #20 的写回环），
+    // 保证开关在运行时切换后立刻驱动组合端（如 predictive_back 开关即时生效）。
+    return remember(dataStore, key, defaultValue) {
+        dataStore.data.map { it[key] ?: defaultValue }
+            .distinctUntilChanged()
+    }.collectAsState(initial = defaultValue)
 }
 
 @SuppressLint("FlowOperatorInvokedInComposition")

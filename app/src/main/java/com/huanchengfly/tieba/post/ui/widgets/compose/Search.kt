@@ -213,7 +213,7 @@ fun SearchThreadUserHeader(
         },
         desc = {
             Text(
-                text = DateTimeUtils.getRelativeTimeString(LocalContext.current, time)
+                text = DateTimeUtils.getPostTimeString(LocalContext.current, time)
             )
         },
         onClick = onClick,

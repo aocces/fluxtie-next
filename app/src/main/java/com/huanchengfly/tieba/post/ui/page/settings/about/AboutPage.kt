@@ -10,6 +10,7 @@ import androidx.compose.animation.core.Animatable
 import androidx.compose.animation.core.Spring
 import androidx.compose.animation.core.spring
 import androidx.compose.animation.core.tween
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
@@ -47,7 +48,6 @@ import androidx.compose.material.icons.automirrored.rounded.KeyboardArrowRight
 import androidx.compose.material.icons.automirrored.rounded.OpenInNew
 import androidx.compose.material.icons.outlined.ContentCopy
 import androidx.compose.material.icons.rounded.BugReport
-import androidx.compose.material.icons.rounded.Code
 import androidx.compose.material.icons.rounded.Description
 import androidx.compose.material.icons.rounded.Email
 import androidx.compose.material.icons.rounded.Refresh
@@ -66,12 +66,14 @@ import androidx.compose.ui.draw.drawBehind
 import androidx.compose.ui.draw.shadow
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Brush
+import androidx.compose.ui.layout.ContentScale
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.graphics.lerp
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalContext
+import androidx.compose.ui.res.painterResource
 import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.semantics.Role
@@ -88,8 +90,10 @@ import com.huanchengfly.tieba.post.arch.hiltViewModel
 import com.huanchengfly.tieba.post.toastShort
 import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.LocalUiThemeStyle
+import com.huanchengfly.tieba.post.ui.common.theme.compose.UiThemeStyle
+import com.huanchengfly.tieba.post.ui.page.settings.components.SettingRow
 import com.huanchengfly.tieba.post.ui.page.destinations.LogPageDestination
-import com.huanchengfly.tieba.post.ui.widgets.compose.Avatar
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.FluxTieBrandIconCanvas
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
@@ -103,11 +107,15 @@ import com.ramcosta.composedestinations.annotation.Destination
 import com.ramcosta.composedestinations.navigation.DestinationsNavigator
 import kotlinx.coroutines.launch
 
-private const val AUTHOR_HANDLE = "makise2060"
-private const val AUTHOR_NAME = "DrPepper"
-private const val AUTHOR_URL = "https://github.com/$AUTHOR_HANDLE"
-private const val REPO_URL = "$AUTHOR_URL/FluxTie"
-private const val FEEDBACK_EMAIL = "makise2060@gmail.com"
+// 当前作者（fluxtie-next fork）
+private const val CURRENT_AUTHOR_NAME = "aocces（花散里）"
+private const val CURRENT_AUTHOR_HANDLE = "aocces"
+private const val CURRENT_AUTHOR_URL = "https://github.com/aocces"
+private const val PROJECT_URL = "https://github.com/aocces/fluxtie-next"
+
+// 原作者与上游来源
+private const val UPSTREAM_AUTHOR_URL = "https://github.com/makise2060"
+private const val UPSTREAM_REPO_URL = "https://github.com/makise2060/FluxTie"
 
 private val BentoHeroShape = RoundedCornerShape(26.dp)
 private val BentoTileShape = RoundedCornerShape(22.dp)
@@ -118,7 +126,6 @@ fun AboutPage(navigator: DestinationsNavigator) {
     val context = LocalContext.current
     val colors = ExtendedTheme.colors
     val updateViewModel = hiltViewModel<UpdateViewModel>()
-    val channel by updateViewModel.channel.collectAsState()
     val updateState by updateViewModel.state.collectAsState()
     val bottomInset = WindowInsets.navigationBars.asPaddingValues().calculateBottomPadding()
 
@@ -158,81 +165,27 @@ fun AboutPage(navigator: DestinationsNavigator) {
                     ),
                 verticalArrangement = Arrangement.spacedBy(12.dp),
             ) {
-                // 1. 品牌主视觉 Bento 卡片
+                // 1. 品牌主视觉 Bento 卡片（Star 指向当前维护仓库 fluxtie-next）
                 AboutHeroBentoCard(
-                    onStarClick = { launchUrl(context, navigator, REPO_URL) },
+                    onStarClick = { launchUrl(context, navigator, PROJECT_URL) },
                 )
 
-                // 2. 双栏非对称 Bento：左 开发者名片 + 右 软件更新中心
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(12.dp),
-                ) {
-                    AboutDeveloperBentoCard(
-                        onClick = { launchUrl(context, navigator, AUTHOR_URL) },
-                        modifier = Modifier
-                            .weight(0.92f)
-                            .fillMaxHeight(),
-                    )
-                    AboutUpdateBentoCard(
-                        channel = channel,
-                        updateState = updateState,
-                        onSelectChannel = updateViewModel::selectChannel,
-                        onCheckUpdate = updateViewModel::check,
-                        modifier = Modifier
-                            .weight(1.08f)
-                            .fillMaxHeight(),
-                    )
-                }
+                // 2. 作者名片（头像 + 名称，检查更新位于下方「问题与反馈」上方普通条目）
+                AboutDeveloperBentoCard(
+                    onClick = { launchUrl(context, navigator, CURRENT_AUTHOR_URL) },
+                    modifier = Modifier.fillMaxWidth(),
+                )
 
-                // 3. 三联快捷 Bento 小卡片：项目源码 / 开源许可 / 应用日志
-                Row(
-                    modifier = Modifier
-                        .fillMaxWidth()
-                        .height(IntrinsicSize.Min),
-                    horizontalArrangement = Arrangement.spacedBy(10.dp),
-                ) {
-                    AboutQuickTile(
-                        icon = Icons.Rounded.Code,
-                        title = stringResource(R.string.title_project_source),
-                        subtitle = stringResource(R.string.summary_project_source_short),
-                        onClick = { launchUrl(context, navigator, "$REPO_URL/tree/main") },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    )
-                    AboutQuickTile(
-                        icon = Icons.Rounded.Description,
-                        title = stringResource(R.string.title_open_source_license),
-                        subtitle = stringResource(R.string.summary_open_source_license_short),
-                        onClick = { launchUrl(context, navigator, "$REPO_URL/blob/main/LICENSE") },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    )
-                    AboutQuickTile(
-                        icon = Icons.Rounded.BugReport,
-                        title = stringResource(R.string.title_app_logs),
-                        subtitle = stringResource(R.string.summary_app_logs_short),
-                        onClick = { navigator.navigate(LogPageDestination) },
-                        modifier = Modifier
-                            .weight(1f)
-                            .fillMaxHeight(),
-                    )
-                }
+                // 2.5 项目沿革、原作者与版权说明卡
+                AboutCreditsCard(
+                    onUpstreamClick = { launchUrl(context, navigator, UPSTREAM_REPO_URL) },
+                )
 
-                // 4. 紧凑反馈双行小列表卡
+                // 3. 单一反馈入口：只指向本 fork 的仓库（只发正式版）
                 AboutSupportCard(
-                    onIssueClick = { launchUrl(context, navigator, "$REPO_URL/issues/new") },
-                    onEmailClick = {
-                        runCatching {
-                            context.startActivity(
-                                Intent(Intent.ACTION_SENDTO, Uri.parse("mailto:$FEEDBACK_EMAIL"))
-                            )
-                        }
-                    },
+                    updateState = updateState,
+                    onCheckUpdate = updateViewModel::check,
+                    onIssueClick = { launchUrl(context, navigator, "$PROJECT_URL/issues") },
                 )
 
                 // 5. 克制页脚
@@ -382,7 +335,7 @@ private fun AboutHeroBentoCard(
                     verticalArrangement = Arrangement.spacedBy(5.dp),
                 ) {
                     Text(
-                        text = stringResource(R.string.app_name),
+                        text = "FluxTie Next",
                         color = colors.text,
                         fontSize = 24.sp,
                         fontWeight = FontWeight.Bold,
@@ -467,303 +420,56 @@ private fun AboutDeveloperBentoCard(
     modifier: Modifier = Modifier,
 ) {
     val colors = ExtendedTheme.colors
-    Column(
+    Row(
         modifier = modifier
             .clip(BentoTileShape)
             .background(colors.card)
             .border(width = 1.dp, brush = bentoRimBrush(), shape = BentoTileShape)
             .clickable(role = Role.Button, onClick = onClick)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
+            .padding(horizontal = 16.dp, vertical = 14.dp),
+        verticalAlignment = Alignment.CenterVertically,
+        horizontalArrangement = Arrangement.spacedBy(14.dp),
     ) {
-        Row(
-            modifier = Modifier.fillMaxWidth(),
-            horizontalArrangement = Arrangement.SpaceBetween,
-            verticalAlignment = Alignment.Top,
-        ) {
-            Box(
-                modifier = Modifier
-                    .size(44.dp)
-                    .clip(CircleShape)
-                    .border(1.5.dp, colors.primary.copy(alpha = 0.28f), CircleShape),
-                contentAlignment = Alignment.Center,
-            ) {
-                Avatar(
-                    data = R.drawable.about_author_avatar,
-                    size = 44.dp,
-                    contentDescription = null,
-                )
-            }
-            Box(
-                modifier = Modifier
-                    .size(28.dp)
-                    .clip(CircleShape)
-                    .background(colors.primary.copy(alpha = if (colors.isNightMode) 0.16f else 0.09f)),
-                contentAlignment = Alignment.Center,
-            ) {
-                Icon(
-                    imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
-                    contentDescription = null,
-                    tint = colors.primary,
-                    modifier = Modifier.size(14.dp),
-                )
-            }
-        }
-
-        Spacer(modifier = Modifier.height(14.dp))
-
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Row(
-                verticalAlignment = Alignment.CenterVertically,
-                horizontalArrangement = Arrangement.spacedBy(6.dp),
-            ) {
-                Text(
-                    text = AUTHOR_NAME,
-                    color = colors.text,
-                    fontSize = 16.sp,
-                    fontWeight = FontWeight.Bold,
-                    maxLines = 1,
-                    overflow = TextOverflow.Ellipsis,
-                )
-            }
-            Text(
-                text = stringResource(R.string.summary_about_developer, AUTHOR_HANDLE),
-                color = colors.textSecondary,
-                fontSize = 11.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun AboutUpdateBentoCard(
-    channel: UpdateChannel?,
-    updateState: UpdateUiState,
-    onSelectChannel: (UpdateChannel) -> Unit,
-    onCheckUpdate: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = ExtendedTheme.colors
-    val haptic = LocalHapticFeedback.current
-    val channelLocked = updateState is UpdateUiState.Downloading
-    val isBusy = updateState is UpdateUiState.Checking || updateState is UpdateUiState.Downloading
-
-    val buttonLabel = when (updateState) {
-        is UpdateUiState.Checking -> stringResource(R.string.title_about_checking_update)
-        is UpdateUiState.Downloading -> if (updateState.indeterminate) {
-            stringResource(R.string.title_about_downloading_indeterminate)
-        } else {
-            stringResource(R.string.title_about_downloading_update, updateState.percent)
-        }
-        is UpdateUiState.Downloaded -> stringResource(R.string.title_about_install_update)
-        else -> stringResource(R.string.title_check_update)
-    }
-
-    val channelTip = when {
-        channelLocked -> stringResource(R.string.tip_about_channel_locked_short)
-        channel == UpdateChannel.BETA -> stringResource(R.string.tip_about_channel_beta_short)
-        else -> stringResource(R.string.tip_about_channel_stable_short)
-    }
-
-    Column(
-        modifier = modifier
-            .clip(BentoTileShape)
-            .background(colors.card)
-            .border(width = 1.dp, brush = bentoRimBrush(), shape = BentoTileShape)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.SpaceBetween,
-    ) {
-        // 主色检查更新动作条
-        Row(
+        Image(
+            painter = painterResource(id = R.drawable.avatar_aocces),
+            contentDescription = CURRENT_AUTHOR_NAME,
+            contentScale = ContentScale.Crop,
             modifier = Modifier
-                .fillMaxWidth()
-                .height(38.dp)
-                .clip(RoundedCornerShape(13.dp))
-                .background(colors.primary)
-                .clickable(role = Role.Button, onClick = onCheckUpdate)
-                .padding(horizontal = 10.dp),
-            verticalAlignment = Alignment.CenterVertically,
-            horizontalArrangement = Arrangement.spacedBy(6.dp, Alignment.CenterHorizontally),
+                .size(44.dp)
+                .clip(CircleShape),
+        )
+        Column(
+            modifier = Modifier.weight(1f),
+            verticalArrangement = Arrangement.spacedBy(3.dp),
         ) {
-            if (isBusy) {
-                CircularProgressIndicator(
-                    color = colors.onPrimary,
-                    strokeWidth = 2.dp,
-                    modifier = Modifier.size(14.dp),
-                )
-            } else {
-                Icon(
-                    imageVector = if (updateState is UpdateUiState.Downloaded) {
-                        Icons.Rounded.SystemUpdateAlt
-                    } else {
-                        Icons.Rounded.Refresh
-                    },
-                    contentDescription = null,
-                    tint = colors.onPrimary,
-                    modifier = Modifier.size(16.dp),
-                )
-            }
             Text(
-                text = buttonLabel,
-                color = colors.onPrimary,
-                fontSize = 13.5.sp,
-                fontWeight = FontWeight.SemiBold,
+                text = CURRENT_AUTHOR_NAME,
+                color = colors.text,
+                fontSize = 15.sp,
+                fontWeight = FontWeight.Bold,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
             )
-        }
-
-        Spacer(modifier = Modifier.height(10.dp))
-
-        // 紧凑双段渠道胶囊
-        Column(verticalArrangement = Arrangement.spacedBy(6.dp)) {
-            Row(
-                modifier = Modifier
-                    .fillMaxWidth()
-                    .height(34.dp)
-                    .selectableGroup()
-                    .clip(RoundedCornerShape(11.dp))
-                    .background(lerp(colors.card, colors.text, if (colors.isNightMode) 0.10f else 0.06f))
-                    .padding(3.dp),
-                horizontalArrangement = Arrangement.spacedBy(3.dp),
-            ) {
-                UpdateChannel.entries.forEach { option ->
-                    val selected = option == channel
-                    AboutCompactChannelChip(
-                        title = stringResource(
-                            when (option) {
-                                UpdateChannel.STABLE -> R.string.title_update_channel_stable
-                                UpdateChannel.BETA -> R.string.title_about_channel_beta_short
-                            }
-                        ),
-                        selected = selected,
-                        enabled = channel != null && !channelLocked,
-                        onClick = {
-                            if (!selected) {
-                                haptic.performHapticFeedback(HapticFeedbackType.TextHandleMove)
-                                onSelectChannel(option)
-                            }
-                        },
-                    )
-                }
-            }
             Text(
-                text = channelTip,
+                text = "@$CURRENT_AUTHOR_HANDLE",
                 color = colors.textSecondary,
-                fontSize = 11.sp,
+                fontSize = 12.sp,
                 maxLines = 1,
                 overflow = TextOverflow.Ellipsis,
-                modifier = Modifier.padding(horizontal = 2.dp),
             )
         }
-    }
-}
-
-@Composable
-private fun RowScope.AboutCompactChannelChip(
-    title: String,
-    selected: Boolean,
-    enabled: Boolean,
-    onClick: () -> Unit,
-) {
-    val colors = ExtendedTheme.colors
-    val bgColor by animateColorAsState(
-        targetValue = if (selected) {
-            if (colors.isNightMode) colors.primary.copy(alpha = 0.24f) else colors.card
-        } else {
-            Color.Transparent
-        },
-        animationSpec = tween(durationMillis = MotionTokens.DurationFast),
-        label = "compactSegBg",
-    )
-    val fgColor by animateColorAsState(
-        targetValue = if (selected) colors.primary else colors.textSecondary,
-        animationSpec = tween(durationMillis = MotionTokens.DurationFast),
-        label = "compactSegFg",
-    )
-
-    Box(
-        modifier = Modifier
-            .weight(1f)
-            .fillMaxHeight()
-            .clip(RoundedCornerShape(8.dp))
-            .background(bgColor)
-            .selectable(
-                selected = selected,
-                enabled = enabled,
-                role = Role.RadioButton,
-                onClick = onClick,
-            ),
-        contentAlignment = Alignment.Center,
-    ) {
-        Text(
-            text = title,
-            color = fgColor,
-            fontSize = 12.sp,
-            fontWeight = if (selected) FontWeight.SemiBold else FontWeight.Medium,
-            maxLines = 1,
+        Icon(
+            imageVector = Icons.AutoMirrored.Rounded.OpenInNew,
+            contentDescription = null,
+            tint = colors.textSecondary,
+            modifier = Modifier.size(19.dp),
         )
     }
 }
 
 @Composable
-private fun AboutQuickTile(
-    icon: ImageVector,
-    title: String,
-    subtitle: String,
-    onClick: () -> Unit,
-    modifier: Modifier = Modifier,
-) {
-    val colors = ExtendedTheme.colors
-    Column(
-        modifier = modifier
-            .clip(BentoTileShape)
-            .background(colors.card)
-            .border(width = 1.dp, brush = bentoRimBrush(), shape = BentoTileShape)
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(14.dp),
-        verticalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(colors.primary.copy(alpha = if (colors.isNightMode) 0.16f else 0.10f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = colors.primary,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-        Column(verticalArrangement = Arrangement.spacedBy(2.dp)) {
-            Text(
-                text = title,
-                color = colors.text,
-                fontSize = 14.sp,
-                fontWeight = FontWeight.SemiBold,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-            Text(
-                text = subtitle,
-                color = colors.textSecondary,
-                fontSize = 11.5.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-    }
-}
-
-@Composable
-private fun AboutSupportCard(
-    onIssueClick: () -> Unit,
-    onEmailClick: () -> Unit,
+private fun AboutCreditsCard(
+    onUpstreamClick: () -> Unit,
 ) {
     val colors = ExtendedTheme.colors
     Column(
@@ -774,10 +480,10 @@ private fun AboutSupportCard(
             .border(width = 1.dp, brush = bentoRimBrush(), shape = BentoTileShape),
     ) {
         AboutCompactListRow(
-            icon = Icons.Rounded.Report,
-            title = stringResource(R.string.title_feedback_github_issue),
-            summary = stringResource(R.string.summary_feedback_github_issue),
-            onClick = onIssueClick,
+            avatarRes = R.drawable.avatar_makise2060,
+            title = "原作者：makise2060（DrPepper）",
+            summary = "github.com/makise2060/FluxTie",
+            onClick = onUpstreamClick,
         )
         Divider(
             thickness = 1.dp,
@@ -785,67 +491,98 @@ private fun AboutSupportCard(
             modifier = Modifier.padding(horizontal = 16.dp),
         )
         AboutCompactListRow(
-            icon = Icons.Rounded.Email,
-            title = stringResource(R.string.title_feedback_email),
-            summary = FEEDBACK_EMAIL,
-            onClick = onEmailClick,
+            icon = Icons.Rounded.Description,
+            title = "许可与组件声明",
+            summary = "GPL-3.0 · MiUIX 为 Apache-2.0",
+            onClick = onUpstreamClick,
+        )
+    }
+}
+
+@Composable
+private fun AboutSupportCard(
+    updateState: UpdateUiState,
+    onCheckUpdate: () -> Unit,
+    onIssueClick: () -> Unit,
+) {
+    val colors = ExtendedTheme.colors
+    val isPrism = LocalUiThemeStyle.current == UiThemeStyle.Prism
+    val isBusy = updateState is UpdateUiState.Checking || updateState is UpdateUiState.Downloading
+    val updateSummary = when (updateState) {
+        is UpdateUiState.Checking -> stringResource(R.string.title_about_checking_update)
+        is UpdateUiState.Downloading -> if (updateState.indeterminate) {
+            stringResource(R.string.title_about_downloading_indeterminate)
+        } else {
+            stringResource(R.string.title_about_downloading_update, updateState.percent)
+        }
+        is UpdateUiState.Downloaded -> "已下载更新，点击安装 · 仅正式版"
+        else -> "仅检查正式版 · aocces/fluxtie-next"
+    }
+    Column(
+        modifier = Modifier
+            .fillMaxWidth()
+            .clip(BentoTileShape)
+            .background(colors.card)
+            .border(width = 1.dp, brush = bentoRimBrush(), shape = BentoTileShape),
+    ) {
+        SettingRow(
+            icon = Icons.Rounded.SystemUpdateAlt,
+            title = stringResource(R.string.title_check_update),
+            summary = updateSummary,
+            onClick = onCheckUpdate,
+            enabled = !isBusy,
+            iconBackground = Color(0xFF3482FF),
+            trailing = if (isBusy) {
+                {
+                    CircularProgressIndicator(
+                        color = colors.primary,
+                        strokeWidth = 2.dp,
+                        modifier = Modifier.size(20.dp),
+                    )
+                }
+            } else null,
+        )
+        Divider(
+            thickness = 0.5.dp,
+            color = colors.divider.copy(alpha = if (colors.isNightMode) 0.42f else 0.6f),
+            modifier = Modifier.padding(start = if (isPrism) 54.dp else 60.dp, end = 16.dp),
+        )
+        AboutCompactListRow(
+            icon = Icons.Rounded.Report,
+            title = "问题与反馈",
+            summary = "aocces/fluxtie-next · GitHub Issues",
+            onClick = onIssueClick,
+            iconBackground = Color(0xFFFA382E),
         )
     }
 }
 
 @Composable
 private fun AboutCompactListRow(
-    icon: ImageVector,
+    icon: ImageVector? = null,
+    avatarRes: Int? = null,
     title: String,
     summary: String,
     onClick: () -> Unit,
+    iconBackground: Color = ExtendedTheme.colors.primary,
 ) {
-    val colors = ExtendedTheme.colors
-    Row(
-        modifier = Modifier
-            .fillMaxWidth()
-            .clickable(role = Role.Button, onClick = onClick)
-            .padding(horizontal = 14.dp, vertical = 12.dp),
-        verticalAlignment = Alignment.CenterVertically,
-        horizontalArrangement = Arrangement.spacedBy(12.dp),
-    ) {
-        Box(
-            modifier = Modifier
-                .size(34.dp)
-                .clip(RoundedCornerShape(10.dp))
-                .background(colors.primary.copy(alpha = if (colors.isNightMode) 0.16f else 0.10f)),
-            contentAlignment = Alignment.Center,
-        ) {
-            Icon(
-                imageVector = icon,
-                contentDescription = null,
-                tint = colors.primary,
-                modifier = Modifier.size(18.dp),
-            )
-        }
-        Column(
-            modifier = Modifier.weight(1f),
-            verticalArrangement = Arrangement.spacedBy(1.dp),
-        ) {
-            Text(
-                text = title,
-                color = colors.text,
-                fontSize = 14.5.sp,
-                fontWeight = FontWeight.Medium,
-            )
-            Text(
-                text = summary,
-                color = colors.textSecondary,
-                fontSize = 12.sp,
-                maxLines = 1,
-                overflow = TextOverflow.Ellipsis,
-            )
-        }
-        Icon(
-            imageVector = Icons.AutoMirrored.Rounded.KeyboardArrowRight,
-            contentDescription = null,
-            tint = colors.textDisabled,
-            modifier = Modifier.size(19.dp),
-        )
-    }
+    SettingRow(
+        icon = icon,
+        title = title,
+        summary = summary,
+        onClick = onClick,
+        iconBackground = iconBackground,
+        leadingContent = if (avatarRes != null) {
+            {
+                Image(
+                    painter = painterResource(id = avatarRes),
+                    contentDescription = title,
+                    contentScale = ContentScale.Crop,
+                    modifier = Modifier
+                        .size(32.dp)
+                        .clip(CircleShape),
+                )
+            }
+        } else null,
+    )
 }

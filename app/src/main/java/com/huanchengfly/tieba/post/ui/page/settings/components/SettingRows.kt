@@ -15,6 +15,7 @@ import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.clip
+import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.vector.ImageVector
 import androidx.compose.ui.platform.LocalContext
 import androidx.compose.ui.res.stringResource
@@ -69,6 +70,7 @@ internal fun ListSettingRow(
     enabled: Boolean = true,
     dialogTitle: String = title,
     onValueChange: ((String) -> Unit)? = null,
+    iconBackground: Color? = null,
 ) {
     val context = LocalContext.current
     val dialogState = rememberDialogState()
@@ -88,6 +90,7 @@ internal fun ListSettingRow(
         summary = summary ?: entries[current] ?: stringResource(id = R.string.summary_not_set),
         enabled = enabled,
         onClick = { dialogState.show() },
+        iconBackground = iconBackground,
     )
 
     Dialog(

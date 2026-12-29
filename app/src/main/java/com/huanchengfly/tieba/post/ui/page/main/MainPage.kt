@@ -12,6 +12,8 @@ import androidx.compose.animation.fadeOut
 import androidx.compose.animation.graphics.ExperimentalAnimationGraphicsApi
 import androidx.compose.animation.graphics.res.animatedVectorResource
 import androidx.compose.animation.graphics.vector.AnimatedImageVector
+import androidx.compose.animation.slideInHorizontally
+import androidx.compose.animation.slideOutHorizontally
 import androidx.compose.animation.togetherWith
 import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.layout.Arrangement
@@ -54,6 +56,7 @@ import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Velocity
 import androidx.compose.ui.unit.IntOffset
 import androidx.compose.ui.unit.dp
+import com.huanchengfly.tieba.post.ui.common.anim.LocalMotionSpeedProfile
 import com.huanchengfly.tieba.post.ui.widgets.compose.DockAutoHideTranslate
 import com.huanchengfly.tieba.post.ui.widgets.compose.DockBottomMargin
 import androidx.datastore.preferences.core.booleanPreferencesKey
@@ -71,6 +74,10 @@ import com.huanchengfly.tieba.post.arch.pageViewModel
 import com.huanchengfly.tieba.post.rememberPreferenceAsState
 import com.huanchengfly.tieba.post.ui.common.anim.MotionTokens
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
+import com.huanchengfly.tieba.post.ui.common.theme.compose.LiquidGlassMode
+import com.huanchengfly.tieba.post.ui.common.theme.compose.LocalLiquidGlassMode
+import com.huanchengfly.tieba.post.ui.common.theme.compose.LocalTabAnimationMode
+import com.huanchengfly.tieba.post.ui.common.theme.compose.TabAnimationMode
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowHeightSizeClass
 import com.huanchengfly.tieba.post.ui.common.windowsizeclass.WindowWidthSizeClass
 import com.huanchengfly.tieba.post.ui.page.ProvideNavigator
@@ -437,17 +444,35 @@ fun MainPage(
                                 } else Modifier
                             )
                     ) {
+                        val motionProfile = LocalMotionSpeedProfile.current
+                        val tabAnimMode = LocalTabAnimationMode.current
+                        val glassMode = LocalLiquidGlassMode.current
                         AnimatedContent(
                             targetState = safeCurrentPosition,
                             transitionSpec = {
-                                (fadeIn(tween(durationMillis = MotionTokens.DurationNormal, delayMillis = 60, easing = MotionTokens.EasingEnter)) togetherWith
-                                        fadeOut(tween(durationMillis = MotionTokens.DurationExit, easing = MotionTokens.EasingExit)))
+                                if (tabAnimMode == TabAnimationMode.Slide) {
+                                    // 选项卡动画 = 滑动：方向感知的 1/3 幅宽横向滑动 + 轻淡化，时长随「优雅 / 快速」档位
+                                    val forward = targetState > initialState
+                                    val slideSpec = tween<IntOffset>(
+                                        durationMillis = motionProfile.pageSlideDuration,
+                                        easing = MotionTokens.EasingEnter,
+                                    )
+                                    (slideInHorizontally(slideSpec) { w -> if (forward) w * 0.35f.toInt() else -w * 0.35f.toInt() } +
+                                            fadeIn(tween(motionProfile.tabFadeInDuration))) togetherWith
+                                            (slideOutHorizontally(slideSpec) { w -> if (forward) -w * 0.35f.toInt() else w * 0.35f.toInt() } +
+                                                    fadeOut(tween(motionProfile.tabFadeOutDuration)))
+                                } else {
+                                    // 选项卡动画 = 淡入：纯交叉淡化
+                                    (fadeIn(tween(durationMillis = motionProfile.tabFadeInDuration, easing = MotionTokens.EasingEnter)) togetherWith
+                                            fadeOut(tween(durationMillis = motionProfile.tabFadeOutDuration, easing = MotionTokens.EasingExit)))
+                                }
                             },
                             label = "mainPageContent",
                             modifier = Modifier
                                 .fillMaxSize()
                                 .then(
-                                    if (floatingLayout) {
+                                    // 液态玻璃「无」档位关闭全屏 backdrop 录制，避免无意义离屏渲染开销
+                                    if (floatingLayout && glassMode != LiquidGlassMode.None) {
                                         Modifier.layerBackdrop(glassBackdrop)
                                     } else Modifier
                                 ),

@@ -27,6 +27,7 @@ class UpdateChecker @Inject constructor(
     @ApplicationContext private val context: Context,
 ) {
     private val client = OkHttpClient.Builder()
+        .addInterceptor(com.huanchengfly.tieba.post.utils.OnlineContentGate.Interceptor)
         .connectTimeout(15, TimeUnit.SECONDS)
         .readTimeout(30, TimeUnit.SECONDS)
         .build()
@@ -69,11 +70,8 @@ class UpdateChecker @Inject constructor(
         }
 
     private fun fetch(channel: UpdateChannel): GitHubRelease? {
-        val url = if (channel == UpdateChannel.BETA) {
-            "$API_BASE/releases?per_page=30"
-        } else {
-            "$API_BASE/releases/latest"
-        }
+        // 本 fork 只发布正式版：固定查询最新正式 Release，不读取预发布渠道
+        val url = "$API_BASE/releases/latest"
         val request = Request.Builder()
             .url(url)
             .header("User-Agent", "FluxTie/${BuildConfig.VERSION_NAME}")
@@ -88,12 +86,8 @@ class UpdateChecker @Inject constructor(
                 throw IOException("GitHub API HTTP ${response.code}")
             }
             val body = response.body.string()
-            return if (channel == UpdateChannel.BETA) {
-                channel.latestRelease(json.decodeFromString<List<GitHubRelease>>(body))
-            } else {
-                json.decodeFromString<GitHubRelease>(body)
-                    .takeIf { channel.versionOf(it) != null }
-            }
+            return json.decodeFromString<GitHubRelease>(body)
+                .takeIf { !it.prerelease && channel.versionOf(it) != null }
         }
     }
 
@@ -146,7 +140,7 @@ class UpdateChecker @Inject constructor(
     }
 
     companion object {
-        private const val API_BASE = "https://api.github.com/repos/makise2060/FluxTie"
+        private const val API_BASE = "https://api.github.com/repos/aocces/fluxtie-next"
         private const val CACHE_TTL_MS = 60 * 60 * 1000L // 1h
     }
 }

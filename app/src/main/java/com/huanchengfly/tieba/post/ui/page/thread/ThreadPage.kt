@@ -9,6 +9,7 @@ import androidx.compose.foundation.ExperimentalFoundationApi
 import androidx.compose.foundation.background
 import androidx.compose.foundation.border
 import androidx.compose.foundation.clickable
+import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -100,6 +101,7 @@ import com.airbnb.lottie.compose.LottieConstants
 import com.airbnb.lottie.compose.rememberLottieComposition
 import com.huanchengfly.tieba.post.App
 import com.huanchengfly.tieba.post.R
+import com.huanchengfly.tieba.post.api.models.protos.abstractText
 import com.huanchengfly.tieba.post.api.TiebaApi
 import com.huanchengfly.tieba.post.api.booleanToString
 import com.huanchengfly.tieba.post.api.models.protos.PollInfo
@@ -143,6 +145,7 @@ import com.huanchengfly.tieba.post.ui.page.destinations.SubPostsSheetPageDestina
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
 import com.huanchengfly.tieba.post.ui.widgets.compose.AgreeHeart
+import com.huanchengfly.tieba.post.ui.widgets.compose.AlertDialog
 import com.huanchengfly.tieba.post.ui.widgets.compose.RollingCount
 import androidx.compose.ui.hapticfeedback.HapticFeedbackType
 import androidx.compose.ui.platform.LocalHapticFeedback
@@ -184,8 +187,13 @@ import com.huanchengfly.tieba.post.ui.widgets.compose.rememberMenuState
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.PostSkeletonCard
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.StateScreen
 import com.huanchengfly.tieba.post.ui.widgets.compose.states.ThreadPageSkeleton
+import com.huanchengfly.tieba.post.ui.common.theme.compose.LocalUiThemeStyle
+import com.huanchengfly.tieba.post.ui.common.theme.compose.UiThemeStyle
+import com.huanchengfly.tieba.post.utils.AccountUtil
 import com.huanchengfly.tieba.post.utils.AccountUtil.LocalAccount
-import com.huanchengfly.tieba.post.utils.DateTimeUtils.getRelativeTimeString
+import kotlinx.coroutines.flow.first
+import com.huanchengfly.tieba.post.utils.DateTimeUtils
+import com.huanchengfly.tieba.post.utils.DateTimeUtils.getPostTimeString
 import com.huanchengfly.tieba.post.utils.HistoryUtil
 import com.huanchengfly.tieba.post.utils.StringUtil
 import com.huanchengfly.tieba.post.utils.StringUtil.getShortNumString
@@ -212,7 +220,7 @@ private fun getDescText(
     ipAddress: String?
 ): String {
     val texts = listOfNotNull(
-        time?.let { getRelativeTimeString(App.INSTANCE, it) },
+        time?.let { getPostTimeString(App.INSTANCE, it) },
         if (floor > 1) App.INSTANCE.getString(R.string.tip_post_floor, floor) else null,
         if (ipAddress.isNullOrEmpty()) null else App.INSTANCE.getString(
             R.string.text_ip_location,
@@ -741,6 +749,48 @@ fun ThreadPage(
             bottomSheetState.hide()
         }
     }
+    val showShareMenu: () -> Unit = {
+        val th = thread?.get()
+        val au = author?.get() ?: th?.author
+        val coverMedia = th?.media?.firstOrNull()
+        val portraitStr = StringUtil.getAvatarUrl(au?.portrait.orEmpty())
+        val fp = firstPost?.get()
+        // 详情接口的 ThreadInfo.abstractText 常为空，正文应从首楼 Post.content 提取并登记表情映射
+        val fpBody = fp?.content?.joinToString(separator = "") { c ->
+            when (c.type) {
+                0, 1, 9, 27, 35, 40 -> c.text.replace(Regex(" {2,}"), " ")
+                4 -> c.text
+                2 -> com.huanchengfly.tieba.post.utils.EmoticonManager.emoticonMarkup(c.text, c.c)
+                else -> ""
+            }
+        }?.trim().orEmpty()
+        val fpImage = fp?.content?.firstOrNull { it.type == 3 && it.src.isNotBlank() || it.originSrc.isNotBlank() && it.type == 3 }
+        val fpCoverUrl = fpImage?.let { m ->
+            com.huanchengfly.tieba.post.utils.ImageUtil.getUrl(context, true, m.originSrc, m.bigSrc, m.dynamic_, m.src)
+        }
+        val firstMediaUrl = fpCoverUrl ?: coverMedia?.let { m ->
+            com.huanchengfly.tieba.post.utils.ImageUtil.getUrl(context, true, m.originPic, m.bigPic, m.dynamicPic, m.srcPic)
+        }
+        com.huanchengfly.tieba.post.ui.widgets.compose.ShareMenuController.show(
+            com.huanchengfly.tieba.post.ui.widgets.compose.ShareCardRequest(
+                threadId = threadId,
+                title = threadTitle,
+                bodyText = fpBody.ifBlank { th?.abstractText.orEmpty() },
+                authorDisplayName = (au?.nameShow?.takeIf { it.isNotBlank() } ?: au?.name).orEmpty(),
+                authorHandle = au?.name.orEmpty(),
+                authorPortraitUrl = portraitStr,
+                forumName = forum?.get { name } ?: th?.forumName.orEmpty(),
+                replyNum = th?.replyNum?.toLong() ?: 0L,
+                shareNum = th?.shareNum ?: 0L,
+                agreeNum = th?.agreeNum?.toLong() ?: 0L,
+                viewNum = th?.viewNum?.toLong() ?: 0L,
+                coverUrl = firstMediaUrl,
+                timeSec = (th?.createTime ?: 0).toLong(),
+            )
+        )
+    }
+    var authorFollowOverride by remember(threadId) { mutableStateOf<Boolean?>(null) }
+    var authorFollowBusy by remember(threadId) { mutableStateOf(false) }
 
     MyBackHandler(
         enabled = bottomSheetState.isVisible,
@@ -1481,6 +1531,9 @@ fun ThreadPage(
                             forum = forum,
                             onBack = { navigator.navigateUp() },
                             onForumClick = { curForumName?.let { navigator.navigate(ForumPageDestination(it)) } },
+                            onClickMore = {
+                                if (bottomSheetState.isVisible) closeBottomSheet() else openBottomSheet()
+                            },
                             actions = {
                                 if (replyHeaderPassed) ThreadReplyControls(
                                     curSortType, isSeeLz, !isRefreshing, sortMenuOpen,
@@ -1515,13 +1568,7 @@ fun ThreadPage(
                                 )
                             )
                         },
-                        onClickMore = {
-                            if (bottomSheetState.isVisible) {
-                                closeBottomSheet()
-                            } else {
-                                openBottomSheet()
-                            }
-                        },
+                        onClickShare = showShareMenu,
                         hasAgreed = hasThreadAgreed,
                         agreeNum = threadAgreeNum,
                         modifier = Modifier
@@ -1616,11 +1663,8 @@ fun ThreadPage(
                                 jumpToPageDialogState.show()
                             },
                             onShareClick = {
-                                TiebaUtil.shareText(
-                                    context,
-                                    "https://tieba.baidu.com/p/$threadId",
-                                    threadTitle
-                                )
+                                closeBottomSheet()
+                                showShareMenu()
                             },
                             onCopyLinkClick = {
                                 TiebaUtil.copyText(
@@ -1753,6 +1797,68 @@ fun ThreadPage(
                                                                 it.floor
                                                             )
                                                         )
+                                                    },
+                                                    followAction = run {
+                                                        val au = author?.get()
+                                                        val authorPortrait = au?.portrait.orEmpty()
+                                                        val isSelf = au != null && au.id == user.get { id }
+                                                        if (au != null && authorPortrait.isNotBlank() && !isSelf) {
+                                                            val portrait = au.portrait
+                                                            {
+                                                                val followed = authorFollowOverride ?: (au.has_concerned == 1)
+                                                                val isPrism = LocalUiThemeStyle.current == UiThemeStyle.Prism
+                                                                val followAccount = LocalAccount.current
+                                                                val followShape = RoundedCornerShape(if (isPrism) 10.dp else 16.dp)
+                                                                Box(
+                                                                    modifier = Modifier
+                                                                        .height(26.dp)
+                                                                        .clip(followShape)
+                                                                        .background(
+                                                                            if (followed) ExtendedTheme.colors.chip
+                                                                            else ExtendedTheme.colors.primary
+                                                                        )
+                                                                        .debounceClickable(onClick = {
+                                                                            if (authorFollowBusy) return@debounceClickable
+                                                                            val account = followAccount
+                                                                            if (!AccountUtil.isLoggedIn() || account == null) {
+                                                                                context.toastShort("请先登录后再关注用户")
+                                                                                return@debounceClickable
+                                                                            }
+                                                                            val tbs = anti?.get { tbs }?.takeIf { it.isNotBlank() }
+                                                                                ?: account.tbs
+                                                                            authorFollowBusy = true
+                                                                            coroutineScope.launch {
+                                                                                val ok = runCatching {
+                                                                                    val flow = if (followed) {
+                                                                                        TiebaApi.getInstance().unfollowFlow(portrait, tbs)
+                                                                                    } else {
+                                                                                        TiebaApi.getInstance().followFlow(portrait, tbs)
+                                                                                    }
+                                                                                    flow.first()
+                                                                                }.isSuccess
+                                                                                authorFollowBusy = false
+                                                                                if (ok) {
+                                                                                    authorFollowOverride = !followed
+                                                                                    context.toastShort(if (!followed) "已关注" else "已取消关注")
+                                                                                } else {
+                                                                                    context.toastShort("操作失败，请稍后重试")
+                                                                                }
+                                                                            }
+                                                                        })
+                                                                        .padding(horizontal = 10.dp),
+                                                                    contentAlignment = Alignment.Center,
+                                                                ) {
+                                                                    Text(
+                                                                        text = if (followed) "已关注" else "关注",
+                                                                        fontSize = 11.5.sp,
+                                                                        fontWeight = FontWeight.Medium,
+                                                                        color = if (followed) ExtendedTheme.colors.textSecondary
+                                                                        else ExtendedTheme.colors.onPrimary,
+                                                                        maxLines = 1,
+                                                                    )
+                                                                }
+                                                            }
+                                                        } else null
                                                     },
                                                 ) {
                                                     deletePost = null
@@ -1944,6 +2050,7 @@ private fun TopBar(
     forum: ImmutableHolder<SimpleForum>?,
     onBack: () -> Unit,
     onForumClick: () -> Unit,
+    onClickMore: () -> Unit,
     actions: @Composable () -> Unit,
 ) {
     Row(
@@ -1982,6 +2089,21 @@ private fun TopBar(
             }
         }
         actions()
+        Box(
+            modifier = Modifier
+                .padding(end = 6.dp)
+                .size(38.dp)
+                .clip(RoundedCornerShape(19.dp))
+                .debounceClickable(onClick = onClickMore),
+            contentAlignment = Alignment.Center,
+        ) {
+            Icon(
+                imageVector = Icons.Rounded.MoreVert,
+                contentDescription = stringResource(id = R.string.btn_more),
+                tint = ExtendedTheme.colors.onTopBar,
+                modifier = Modifier.size(23.dp),
+            )
+        }
     }
 }
 
@@ -1990,7 +2112,7 @@ private fun BottomBar(
     user: ImmutableHolder<User>,
     onClickReply: () -> Unit,
     onAgree: () -> Unit,
-    onClickMore: () -> Unit,
+    onClickShare: () -> Unit,
     modifier: Modifier = Modifier,
     hasAgreed: Boolean = false,
     agreeNum: Long = 0,
@@ -2048,14 +2170,14 @@ private fun BottomBar(
             Box(
                 modifier = Modifier
                     .fillMaxHeight()
-                    .debounceClickable(onClick = onClickMore)
+                    .debounceClickable(onClick = onClickShare)
                     .padding(horizontal = 4.dp),
                 contentAlignment = Alignment.Center
             ) {
                 Icon(
-                    imageVector = Icons.Rounded.MoreVert,
-                    contentDescription = stringResource(id = R.string.btn_more),
-                    tint = ExtendedTheme.colors.textSecondary,
+                    imageVector = Icons.Rounded.Share,
+                    contentDescription = "分享",
+                    tint = ExtendedTheme.colors.text,
                 )
             }
         }
@@ -2072,6 +2194,7 @@ private fun BottomBar(
     }
 }
 
+@OptIn(ExperimentalFoundationApi::class)
 @Composable
 fun PostCard(
     postHolder: ImmutableHolder<Post>,
@@ -2090,6 +2213,7 @@ fun PostCard(
     onOpenSubPosts: (subPostId: Long) -> Unit = {},
     onMenuCopyClick: ((String) -> Unit)? = null,
     onMenuFavoriteClick: ((Post) -> Unit)? = null,
+    followAction: (@Composable () -> Unit)? = null,
     onMenuDeleteClick: ((Post) -> Unit)? = null,
 ) {
     val context = LocalContext.current
@@ -2112,6 +2236,20 @@ fun PostCard(
         post.agree?.diffAgreeNum ?: 0L
     }
     val menuState = rememberMenuState()
+    val postTimeDialogState = rememberDialogState()
+    var postFullTime by remember { mutableStateOf("") }
+    AlertDialog(
+        dialogState = postTimeDialogState,
+        confirmText = "确定",
+        title = { Text(text = "发帖时间") },
+        content = {
+            Text(
+                text = postFullTime,
+                fontSize = 16.sp,
+                color = ExtendedTheme.colors.text,
+            )
+        },
+    )
     BlockableContent(
         blocked = blocked,
         blockedTip = {
@@ -2205,33 +2343,85 @@ fun PostCard(
                                 )
                             },
                             name = {
-                                UserNameText(
-                                    userName = StringUtil.getUsernameAnnotatedString(
-                                        LocalContext.current,
-                                        author.name,
-                                        author.nameShow
-                                    ),
-                                    userLevel = author.level_id,
-                                    isLz = author.id == threadAuthorId,
-                                    bawuType = author.bawuType,
-                                )
+                                Row(verticalAlignment = Alignment.CenterVertically) {
+                                    UserNameText(
+                                        userName = StringUtil.getUsernameAnnotatedString(
+                                            LocalContext.current,
+                                            author.name,
+                                            author.nameShow
+                                        ),
+                                        userLevel = author.level_id,
+                                        isLz = author.id == threadAuthorId,
+                                        bawuType = author.bawuType,
+                                        modifier = Modifier.weight(1f, fill = false),
+                                    )
+                                    if (followAction != null) {
+                                        Spacer(modifier = Modifier.width(8.dp))
+                                        followAction()
+                                    }
+                                }
                             },
                             desc = {
-                                val desc = getDescText(post.time.toLong(), post.floor, author.ip_address)
+                                val timeLabel = remember(post.time) {
+                                    getPostTimeString(App.INSTANCE, post.time.toLong())
+                                }
+                                val restDesc = remember(post.time, post.floor, author.ip_address) {
+                                    val extras = mutableListOf<String>()
+                                    if (post.floor > 1) extras.add(App.INSTANCE.getString(R.string.tip_post_floor, post.floor))
+                                    if (!author.ip_address.isNullOrEmpty()) {
+                                        extras.add(App.INSTANCE.getString(R.string.text_ip_location, author.ip_address))
+                                    }
+                                    extras.joinToString(" · ")
+                                }
+                                val timeComposable: @Composable () -> Unit = {
+                                    Text(
+                                        text = timeLabel,
+                                        maxLines = 1,
+                                        modifier = Modifier
+                                            .clip(RoundedCornerShape(4.dp))
+                                            .combinedClickable(
+                                                interactionSource = remember { MutableInteractionSource() },
+                                                indication = null,
+                                                onClick = {},
+                                                onLongClick = {
+                                                    postFullTime = runCatching {
+                                                        DateTimeUtils.getFullDateTimeString(post.time.toLong())
+                                                    }.getOrDefault("")
+                                                    postTimeDialogState.show()
+                                                },
+                                            ),
+                                    )
+                                }
                                 val badge = replyBadgeLabel(post)
                                 if (badge == null) {
-                                    Text(desc)
+                                    Row(verticalAlignment = Alignment.CenterVertically) {
+                                        timeComposable()
+                                        if (restDesc.isNotEmpty()) {
+                                            Text(
+                                                text = " · $restDesc",
+                                                maxLines = 1,
+                                                overflow = TextOverflow.Ellipsis,
+                                            )
+                                        }
+                                    }
                                 } else {
                                     Row(
                                         horizontalArrangement = Arrangement.spacedBy(6.dp),
                                         verticalAlignment = Alignment.CenterVertically,
                                     ) {
-                                        Text(
-                                            text = desc,
-                                            maxLines = 1,
-                                            overflow = TextOverflow.Ellipsis,
+                                        Row(
+                                            verticalAlignment = Alignment.CenterVertically,
                                             modifier = Modifier.weight(1f, fill = false),
-                                        )
+                                        ) {
+                                            timeComposable()
+                                            if (restDesc.isNotEmpty()) {
+                                                Text(
+                                                    text = " · $restDesc",
+                                                    maxLines = 1,
+                                                    overflow = TextOverflow.Ellipsis,
+                                                )
+                                            }
+                                        }
                                         Text(
                                             text = stringResource(badge),
                                             color = ExtendedTheme.colors.accent,

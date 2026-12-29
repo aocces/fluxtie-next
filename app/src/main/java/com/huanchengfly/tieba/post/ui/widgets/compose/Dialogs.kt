@@ -61,26 +61,43 @@ fun DialogScope.DialogPositiveButton(
     dismissOnClick: Boolean = true,
     onClick: () -> Unit = {}
 ) {
-    TextButton(
-        onClick = {
-            onClick()
-            if (dismissOnClick) {
-                dismiss()
-            }
-        },
-        modifier = Modifier
-            .fillMaxWidth(),
-        shape = RoundedCornerShape(100),
-        colors = ButtonDefaults.textButtonColors(
-            backgroundColor = MaterialTheme.colors.secondary,
-            contentColor = MaterialTheme.colors.onSecondary
-        ),
-    ) {
-        Text(
-            text = text,
-            fontSize = 16.sp,
-            modifier = Modifier.padding(vertical = 4.dp),
-        )
+    val isPrism = com.huanchengfly.tieba.post.ui.common.theme.compose.LocalUiThemeStyle.current ==
+        com.huanchengfly.tieba.post.ui.common.theme.compose.UiThemeStyle.Prism
+    val handleClick: () -> Unit = {
+        onClick()
+        if (dismissOnClick) {
+            dismiss()
+        }
+    }
+    if (!isPrism) {
+        top.yukonga.miuix.kmp.basic.Button(
+            onClick = handleClick,
+            modifier = Modifier.fillMaxWidth(),
+            minHeight = 44.dp,
+            colors = top.yukonga.miuix.kmp.basic.ButtonDefaults.buttonColorsPrimary(),
+        ) {
+            Text(
+                text = text,
+                fontSize = 16.sp,
+                color = top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onPrimary,
+            )
+        }
+    } else {
+        TextButton(
+            onClick = handleClick,
+            modifier = Modifier.fillMaxWidth(),
+            shape = RoundedCornerShape(14.dp),
+            colors = ButtonDefaults.textButtonColors(
+                backgroundColor = ExtendedTheme.colors.primary,
+                contentColor = ExtendedTheme.colors.onPrimary
+            ),
+        ) {
+            Text(
+                text = text,
+                fontSize = 16.sp,
+                modifier = Modifier.padding(vertical = 4.dp),
+            )
+        }
     }
 }
 
@@ -89,18 +106,23 @@ fun DialogScope.DialogNegativeButton(
     text: String,
     onClick: (() -> Unit)? = null
 ) {
+    val isPrism = com.huanchengfly.tieba.post.ui.common.theme.compose.LocalUiThemeStyle.current ==
+        com.huanchengfly.tieba.post.ui.common.theme.compose.UiThemeStyle.Prism
     TextButton(
         onClick = {
             dismiss()
             onClick?.invoke()
         },
         modifier = Modifier.fillMaxWidth(),
-        shape = RoundedCornerShape(100),
+        shape = if (isPrism) RoundedCornerShape(14.dp) else RoundedCornerShape(16.dp),
         colors = ButtonDefaults.textButtonColors(
-            backgroundColor = ExtendedTheme.colors.text.copy(
-                alpha = 0.1f
-            ),
-            contentColor = ExtendedTheme.colors.text
+            backgroundColor = if (isPrism) {
+                ExtendedTheme.colors.text.copy(alpha = 0.08f)
+            } else {
+                top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.secondaryVariant
+            },
+            contentColor = if (isPrism) ExtendedTheme.colors.text
+            else top.yukonga.miuix.kmp.theme.MiuixTheme.colorScheme.onSurface,
         ),
     ) {
         Text(
@@ -410,8 +432,12 @@ fun Dialog(
                 .navigationBarsPadding()
                 .padding(16.dp)
                 .background(
-                    color = ExtendedTheme.colors.windowBackground,
-                    shape = RoundedCornerShape(24.dp)
+                    color = ExtendedTheme.colors.card,
+                    shape = RoundedCornerShape(
+                        if (com.huanchengfly.tieba.post.ui.common.theme.compose.LocalUiThemeStyle.current ==
+                            com.huanchengfly.tieba.post.ui.common.theme.compose.UiThemeStyle.Prism
+                        ) 26.dp else 28.dp
+                    )
                 )
                 .padding(vertical = 24.dp),
         ) {

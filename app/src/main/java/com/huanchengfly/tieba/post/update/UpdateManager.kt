@@ -19,12 +19,9 @@ import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
 import kotlinx.coroutines.delay
 import kotlinx.coroutines.flow.MutableStateFlow
-import kotlinx.coroutines.flow.SharingStarted
 import kotlinx.coroutines.flow.StateFlow
 import kotlinx.coroutines.flow.asStateFlow
 import kotlinx.coroutines.flow.first
-import kotlinx.coroutines.flow.map
-import kotlinx.coroutines.flow.stateIn
 import kotlinx.coroutines.launch
 import java.io.File
 import java.io.IOException
@@ -61,10 +58,9 @@ class UpdateManager @Inject constructor(
     private val _dialogVisible = MutableStateFlow(false)
     val dialogVisible: StateFlow<Boolean> = _dialogVisible.asStateFlow()
 
-    private val channelPreference = context.appPreferences.previewUpdatesEnabled.map { enabled ->
-        if (enabled) UpdateChannel.BETA else UpdateChannel.STABLE
-    }
-    val channel: StateFlow<UpdateChannel?> = channelPreference.stateIn(scope, SharingStarted.Lazily, null)
+    // 本 fork 只发正式版：更新渠道固定为 STABLE
+    private val channelPreference = MutableStateFlow(UpdateChannel.STABLE)
+    val channel: StateFlow<UpdateChannel?> = channelPreference.asStateFlow()
 
     private var checkJob: Job? = null
     private var channelChangeJob: Job? = null
@@ -318,6 +314,6 @@ class UpdateManager @Inject constructor(
 
     companion object {
         const val EXTRA_INSTALL_UPDATE = "update_install"
-        private const val RELEASES_URL = "https://github.com/makise2060/FluxTie/releases"
+        private const val RELEASES_URL = "https://github.com/aocces/fluxtie-next/releases"
     }
 }

@@ -26,6 +26,7 @@ import androidx.compose.material.Scaffold
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.rounded.AccountCircle
+import androidx.compose.material.icons.rounded.BookmarkBorder
 import androidx.compose.material.icons.rounded.CollectionsBookmark
 import androidx.compose.material.icons.rounded.History
 import androidx.compose.material.icons.rounded.Info
@@ -66,6 +67,7 @@ import com.huanchengfly.tieba.post.ui.page.LocalNavigator
 import com.huanchengfly.tieba.post.ui.page.destinations.AboutPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.FollowListPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.HistoryPageDestination
+import com.huanchengfly.tieba.post.ui.page.destinations.LocalFavoritesPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.SettingsPageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.ThreadStorePageDestination
 import com.huanchengfly.tieba.post.ui.page.destinations.UserProfilePageDestination
@@ -409,13 +411,22 @@ fun UserPage(
                     if (account != null) {
                         SettingRow(
                             icon = Icons.Rounded.CollectionsBookmark,
+                            iconBackground = Color(0xFFFF7D00),
                             title = stringResource(id = R.string.title_my_collect),
                             onClick = { navigator.navigate(ThreadStorePageDestination) }
                         )
                         CardDivider()
                     }
                     SettingRow(
+                        icon = Icons.Rounded.BookmarkBorder,
+                        iconBackground = Color(0xFF00BFA5),
+                        title = "本地收藏",
+                        onClick = { navigator.navigate(LocalFavoritesPageDestination) }
+                    )
+                    CardDivider()
+                    SettingRow(
                         icon = Icons.Rounded.History,
+                        iconBackground = Color(0xFF00A8E8),
                         title = stringResource(id = R.string.title_history),
                         onClick = { navigator.navigate(HistoryPageDestination) }
                     )
@@ -425,6 +436,7 @@ fun UserPage(
                     if (account != null) {
                         SettingRow(
                             icon = Icons.Rounded.SupportAgent,
+                            iconBackground = Color(0xFF1DCD3A),
                             title = stringResource(id = R.string.my_info_service_center),
                             onClick = {
                                 navigator.navigate(
@@ -438,12 +450,14 @@ fun UserPage(
                     }
                     SettingRow(
                         icon = Icons.Rounded.Settings,
+                        iconBackground = Color(0xFF8E8E93),
                         title = stringResource(id = R.string.my_info_settings),
                         onClick = { navigator.navigate(SettingsPageDestination()) }
                     )
                     CardDivider()
                     SettingRow(
                         icon = Icons.Rounded.Info,
+                        iconBackground = Color(0xFF3482FF),
                         title = stringResource(id = R.string.my_info_about),
                         onClick = { navigator.navigate(AboutPageDestination) }
                     )

@@ -45,6 +45,8 @@ import androidx.compose.material.rememberModalBottomSheetState
 import androidx.activity.OnBackPressedCallback
 import androidx.activity.compose.LocalOnBackPressedDispatcherOwner
 import androidx.compose.runtime.Composable
+import androidx.compose.ui.unit.Density
+import androidx.compose.ui.platform.LocalDensity
 import androidx.compose.runtime.DisposableEffect
 import androidx.compose.runtime.CompositionLocalProvider
 import androidx.compose.runtime.LaunchedEffect
@@ -55,6 +57,7 @@ import androidx.compose.runtime.compositionLocalOf
 import androidx.compose.runtime.derivedStateOf
 import androidx.compose.runtime.getValue
 import androidx.compose.runtime.remember
+import androidx.compose.runtime.rememberUpdatedState
 import androidx.compose.runtime.staticCompositionLocalOf
 import androidx.datastore.preferences.core.booleanPreferencesKey
 import androidx.compose.ui.Alignment
@@ -73,6 +76,7 @@ import androidx.datastore.preferences.core.stringPreferencesKey
 import androidx.lifecycle.flowWithLifecycle
 import androidx.lifecycle.lifecycleScope
 import androidx.navigation.NavHostController
+import androidx.navigation.compose.currentBackStackEntryAsState
 import androidx.navigation.compose.rememberNavController
 import androidx.navigation.plusAssign
 import androidx.window.layout.FoldingFeature
@@ -99,6 +103,7 @@ import com.huanchengfly.tieba.post.components.ClipBoardLinkDetector
 import com.huanchengfly.tieba.post.components.ClipBoardThreadLink
 import com.huanchengfly.tieba.post.services.NotifyJobService
 import com.huanchengfly.tieba.post.rememberPreferenceAsState
+import com.huanchengfly.tieba.post.ui.common.anim.LocalMotionSpeedProfile
 import com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme
 import com.huanchengfly.tieba.post.ui.page.NavGraphs
 import com.huanchengfly.tieba.post.ui.page.destinations.ForumPageDestination
@@ -142,8 +147,6 @@ import com.ramcosta.composedestinations.animations.defaults.RootNavGraphDefaultA
 import com.ramcosta.composedestinations.animations.rememberAnimatedNavHostEngine
 import com.ramcosta.composedestinations.spec.DestinationSpec
 import com.ramcosta.composedestinations.spec.Direction
-import com.ramcosta.composedestinations.utils.currentDestinationAsState
-import com.ramcosta.composedestinations.utils.currentDestinationFlow
 import com.ramcosta.composedestinations.utils.toDestinationsNavigator
 import dagger.hilt.android.AndroidEntryPoint
 import javax.inject.Inject
@@ -160,6 +163,7 @@ import kotlinx.coroutines.flow.asStateFlow
 import com.huanchengfly.tieba.post.dataStore
 import kotlinx.coroutines.flow.catch
 import kotlinx.coroutines.flow.collect
+import kotlinx.coroutines.flow.filter
 import kotlinx.coroutines.flow.first
 import kotlinx.coroutines.flow.flowOn
 import kotlinx.coroutines.flow.map
@@ -205,11 +209,19 @@ fun rememberBottomSheetNavigator(
     animationSpec: AnimationSpec<Float> = SwipeableDefaults.AnimationSpec,
     skipHalfExpanded: Boolean = false
 ): BottomSheetNavigator {
-    val sheetState = rememberModalBottomSheetState(
-        ModalBottomSheetValue.Hidden,
-        animationSpec = animationSpec,
-        skipHalfExpanded = skipHalfExpanded
-    )
+    // 固定非缩放 density 作为 sheetState 的 remember 键：避免文字缩放修改 LocalDensity.fontScale 时
+    // 重建 ModalBottomSheetState / BottomSheetNavigator 并与旧 NavigatorProvider 重复挂载导致崩溃。
+    val rawDensity = LocalDensity.current.density
+    val stableSheetDensity = remember(rawDensity) { Density(rawDensity, 1f) }
+    val sheetState = remember(stableSheetDensity) {
+        androidx.compose.material.ModalBottomSheetState(
+            ModalBottomSheetValue.Hidden,
+            stableSheetDensity,
+            { true },
+            animationSpec,
+            skipHalfExpanded,
+        )
+    }
     return remember(sheetState) { BottomSheetNavigator(sheetState) }
 }
 
@@ -271,7 +283,8 @@ class MainActivityV2 : BaseComposeActivity() {
             field = value
             if (value != null && waitingNavCollectorToNavigate.get() && direction != null) {
                 launch {
-                    value.currentDestinationFlow
+                    value.currentBackStackEntryFlow
+                        .filter { it != null }
                         .take(1)
                         .collect {
                             if (waitingNavCollectorToNavigate.get() && direction != null) {
@@ -620,40 +633,31 @@ class MainActivityV2 : BaseComposeActivity() {
                 val navController = rememberNavController()
                 val engine = TiebaNavHostDefaults.rememberNavHostEngine()
                 val navigator = TiebaNavHostDefaults.rememberBottomSheetNavigator()
-                val currentDestination by navController.currentDestinationAsState()
+                // 不直接调用 Compose Destinations 的 currentDestinationAsState()/NavBackStackEntry.route()：
+                // 冷启动协程先于 DestinationsNavHost 图初始化发射时会抛
+                // IllegalStateException: Cannot call NavBackStackEntry.route() before DestinationsNavHost!
+                // 这里纯按 AndroidX destination.route 字符串在 NavGraphs 中匹配，天然安全。
+                val backStackEntry by navController.currentBackStackEntryAsState()
+                val currentDestination: DestinationSpec<*>? = remember(backStackEntry) {
+                    val pattern = backStackEntry?.destination?.route ?: return@remember null
+                    NavGraphs.root.destinations.firstOrNull { it.route == pattern }
+                        ?: NavGraphs.root.destinations.firstOrNull { it.baseRoute == pattern.substringBefore('?') }
+                }
 
-                navController.navigatorProvider += navigator
+                // 每对 navController/navigator 只挂载一次，避免组合期重复执行 += 触发 Navigator 冲突
+                remember(navController, navigator) {
+                    navController.navigatorProvider += navigator
+                }
 
-                // 预测性返回开关:关闭时以高优先级回调接管返回,直接执行导航弹栈
-                // (无手势预览),系统级 predictive back 预览由 manifest 的
-                // enableOnBackInvokedCallback + navigation 库在开关开启时生效。
-                // 回调只在导航栈可弹时启用：栈底时放行系统返回，否则侧滑/返回键
-                // 会被这里的空 navigateUp() 吃掉，无法退出应用（issue #43）
+                // 预测性返回开关:关闭时接管返回手势，禁用预览动画但把实际返回动作委托给
+                // 后续 handler（内层弹窗 BackHandler / 主页切 tab0 / NavHost 弹栈）；
+                // 开启时不注册任何拦截器，让 NavHost 原生预测性返回生效。
                 val predictiveBack by rememberPreferenceAsState(
                     key = booleanPreferencesKey("predictive_back"),
-                    defaultValue = true
+                    defaultValue = false
                 )
-                if (!predictiveBack) {
-                    val backDispatcher = LocalOnBackPressedDispatcherOwner.current
-                    val backCallback = remember(navController) {
-                        object : OnBackPressedCallback(false) {
-                            override fun handleOnBackPressed() {
-                                navController.navigateUp()
-                            }
-                        }
-                    }
-                    val isAtRoot = currentDestination?.route == NavGraphs.root.startRoute.route
-                    SideEffect {
-                        backCallback.isEnabled = !isAtRoot
-                    }
-                    DisposableEffect(backDispatcher) {
-                        backDispatcher?.onBackPressedDispatcher?.addCallback(
-                            backDispatcher,
-                            backCallback
-                        )
-                        onDispose { backCallback.remove() }
-                    }
-                }
+                val startRoutePattern = NavGraphs.root.startRoute.route.substringBefore('?')
+                val isAtRoot = backStackEntry?.destination?.route?.substringBefore('?') == startRoutePattern
 
                 CompositionLocalProvider(
                     LocalNavController provides navController,
@@ -665,11 +669,43 @@ class MainActivityV2 : BaseComposeActivity() {
                         sheetBackgroundColor = ExtendedTheme.colors.windowBackground,
                         scrimColor = Color.Black.copy(alpha = 0.32f),
                     ) {
-                        DestinationsNavHost(
-                            navController = navController,
-                            navGraph = NavGraphs.root,
-                            engine = engine,
-                        )
+                        com.huanchengfly.tieba.post.ui.widgets.compose.ShareCardSheetHost {
+                            com.huanchengfly.tieba.post.ui.widgets.compose.ThreadActionSheetHost {
+                                DestinationsNavHost(
+                                    navController = navController,
+                                    navGraph = NavGraphs.root,
+                                    engine = engine,
+                                )
+                            }
+                        }
+                    }
+                }
+
+                if (!predictiveBack) {
+                    val backOwner = LocalOnBackPressedDispatcherOwner.current
+                    val backDispatcher = backOwner?.onBackPressedDispatcher
+                    val mainHandler = remember { Handler(Looper.getMainLooper()) }
+                    val enabledWhenIdle = rememberUpdatedState(!isAtRoot)
+                    // backDispatcher 优先级队列是 LIFO（addFirst）：必须在 DestinationsNavHost 之后
+                    // 组合，并随 backStackEntry 切换重挂载到队头，才能压过 NavHost 的 PredictiveBackHandler。
+                    // 后打开的弹窗/底片回调也会 addFirst 到它前面，保证弹窗优先响应返回。
+                    val backCallback = remember(backDispatcher, mainHandler) {
+                        object : OnBackPressedCallback(false) {
+                            override fun handleOnBackPressed() {
+                                if (backDispatcher == null) return
+                                val self = this
+                                self.isEnabled = false
+                                backDispatcher.onBackPressed()
+                                mainHandler.postDelayed({ self.isEnabled = enabledWhenIdle.value }, 150)
+                            }
+                        }
+                    }
+                    SideEffect {
+                        backCallback.isEnabled = !isAtRoot
+                    }
+                    DisposableEffect(backOwner, backCallback, backStackEntry) {
+                        backOwner?.onBackPressedDispatcher?.addCallback(backOwner, backCallback)
+                        onDispose { backCallback.remove() }
                     }
                 }
 
@@ -757,30 +793,38 @@ class MainActivityV2 : BaseComposeActivity() {
 }
 
 private object TiebaNavHostDefaults {
-    // M3 Shared Axis X:短位移 + 淡化,固定时长,弃用全宽低刚度弹簧
-    private val SlideSpec = tween<IntOffset>(300, easing = FastOutSlowInEasing)
-    private val FadeInSpec = tween<Float>(240, delayMillis = 60, easing = LinearOutSlowInEasing)
-    private val FadeOutSpec = tween<Float>(120, easing = FastOutLinearInEasing)
-
+    // MIUI / HyperOS 页面推入过渡：整页推入 + 旧页 1/4 视差左移，返回时对称滑出；时长跟随「优雅 / 快速」档位
     @Composable
     @OptIn(ExperimentalMaterialApi::class, ExperimentalAnimationApi::class)
-    fun rememberNavHostEngine() = rememberAnimatedNavHostEngine(
-        navHostContentAlignment = Alignment.TopStart,
-        rootDefaultAnimations = RootNavGraphDefaultAnimations(
-            enterTransition = {
-                slideInHorizontally(SlideSpec) { it / 4 } + fadeIn(FadeInSpec)
+    fun rememberNavHostEngine() =
+        rememberAnimatedNavHostEngine(
+            navHostContentAlignment = Alignment.TopStart,
+            rootDefaultAnimations = run {
+                val motionProfile = LocalMotionSpeedProfile.current
+                remember(motionProfile) {
+                    val slideSpec = tween<IntOffset>(motionProfile.pageSlideDuration, easing = FastOutSlowInEasing)
+                    val fadeInSpec = tween<Float>(motionProfile.pageFadeDuration, easing = LinearOutSlowInEasing)
+                    val fadeOutSpec = tween<Float>(motionProfile.pageFadeOutDuration, easing = FastOutLinearInEasing)
+                    val popSlideSpec = tween<IntOffset>(motionProfile.pagePopSlideDuration, easing = FastOutSlowInEasing)
+                    val popFadeInSpec = tween<Float>(motionProfile.pagePopFadeDuration, easing = LinearOutSlowInEasing)
+                    val popFadeOutSpec = tween<Float>(motionProfile.pagePopFadeDuration, easing = FastOutLinearInEasing)
+                    RootNavGraphDefaultAnimations(
+                        enterTransition = {
+                            slideInHorizontally(slideSpec) { it } + fadeIn(fadeInSpec)
+                        },
+                        exitTransition = {
+                            slideOutHorizontally(slideSpec) { -it / 4 } + fadeOut(fadeOutSpec)
+                        },
+                        popEnterTransition = {
+                            slideInHorizontally(popSlideSpec) { -it / 4 } + fadeIn(popFadeInSpec)
+                        },
+                        popExitTransition = {
+                            slideOutHorizontally(popSlideSpec) { it } + fadeOut(popFadeOutSpec)
+                        },
+                    )
+                }
             },
-            exitTransition = {
-                slideOutHorizontally(SlideSpec) { -it / 6 } + fadeOut(FadeOutSpec)
-            },
-            popEnterTransition = {
-                slideInHorizontally(SlideSpec) { -it / 6 } + fadeIn(FadeInSpec)
-            },
-            popExitTransition = {
-                slideOutHorizontally(SlideSpec) { it / 4 } + fadeOut(FadeOutSpec)
-            },
-        ),
-    )
+        )
 
     @OptIn(ExperimentalMaterialApi::class)
     @Composable

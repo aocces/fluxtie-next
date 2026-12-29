@@ -173,8 +173,9 @@ dependencies {
     implementation(libs.material.kolor)
     implementation("androidx.compose.material3:material3")
 
-    // 悬浮底栏毛玻璃
+    // 悬浮底栏毛玻璃与 Miuix 主题
     implementation(libs.miuix.blur)
+    implementation(libs.miuix.ui)
 
     implementation(libs.androidx.media3.exoplayer)
     implementation(libs.androidx.media3.ui)

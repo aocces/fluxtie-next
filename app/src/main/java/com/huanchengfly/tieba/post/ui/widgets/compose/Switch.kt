@@ -123,39 +123,28 @@ private fun BoxScope.SwitchImpl(
     fraction: Float,
 ) {
     val trackColor by colors.trackColor(enabled, checked)
-    val thumbColor by colors.thumbColor(enabled, checked)
-    val borderColor by colors.borderColor(enabled, checked)
+    val isNight = com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme.colors.isNightMode
+    val uncheckedTrack = if (isNight) Color(0xFF3A3A40) else Color(0xFFE6E6EC)
 
     Canvas(Modifier.align(Alignment.Center).fillMaxSize()) {
         val trackHeightPx = SwitchTrackHeight.toPx()
         val trackTop = center.y - trackHeightPx / 2
         val cornerRadiusPx = CornerRadius(trackHeightPx / 2, trackHeightPx / 2)
 
-        // 轨道
         drawRoundRect(
-            color = trackColor,
+            color = if (checked) trackColor else uncheckedTrack,
             topLeft = Offset(0f, trackTop),
             size = Size(size.width, trackHeightPx),
             cornerRadius = cornerRadiusPx,
             style = Fill
         )
-        // 未选中态描边
-        if (!checked) {
-            drawRoundRect(
-                color = borderColor,
-                topLeft = Offset(1.dp.toPx(), trackTop + 1.dp.toPx()),
-                size = Size(size.width - 2.dp.toPx(), trackHeightPx - 2.dp.toPx()),
-                cornerRadius = cornerRadiusPx,
-                style = Stroke(width = 2.dp.toPx(), cap = StrokeCap.Round)
-            )
-        }
 
-        // 圆点：16dp ↔ 24dp，位置 8dp ↔ 24dp
+        // 52×32 轨道 + 固定 24dp 白圆点（参考 HyperOS 主题设置与 prism_ui 规范），位置 4dp ↔ 24dp
         val progress = fraction.coerceIn(0f, 1f)
-        val diameter = lerp(ThumbDiameterUnchecked, ThumbDiameterChecked, progress).toPx()
-        val startX = lerp(ThumbStartUnchecked, ThumbStartChecked, progress).toPx()
+        val diameter = ThumbDiameterChecked.toPx()
+        val startX = lerp(4.dp, 24.dp, progress).toPx()
         drawCircle(
-            color = thumbColor,
+            color = Color.White,
             radius = diameter / 2,
             center = Offset(startX + diameter / 2, center.y)
         )
@@ -191,8 +180,8 @@ object SwitchDefaults {
      */
     @Composable
     fun colors(
-        checkedThumbColor: Color = MaterialTheme.colors.onSecondary,
-        checkedTrackColor: Color = MaterialTheme.colors.secondary,
+        checkedThumbColor: Color = com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme.colors.onPrimary,
+        checkedTrackColor: Color = com.huanchengfly.tieba.post.ui.common.theme.compose.ExtendedTheme.colors.primary,
         checkedTrackAlpha: Float = 1f,
         uncheckedThumbColor: Color = MaterialTheme.colors.onBackground.copy(alpha = 0.55f),
         uncheckedTrackColor: Color = Color.Transparent,

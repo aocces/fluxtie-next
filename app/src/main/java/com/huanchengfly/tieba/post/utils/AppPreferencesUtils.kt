@@ -175,6 +175,9 @@ open class AppPreferencesUtils private constructor(ctx: Context) {
 
     var fontScale by DataStoreDelegates.float(defaultValue = 1.0f)
 
+    /** 文本缩放是否跟随系统：true 时不覆盖 Configuration.fontScale，false 时使用 [fontScale] 自定义比例。 */
+    var textScaleFollowSystem by DataStoreDelegates.boolean(defaultValue = true, key = "text_scale_follow_system")
+
     var forumFabFunction by DataStoreDelegates.string(defaultValue = "post")
 
     var hideBlockedContent by DataStoreDelegates.boolean(defaultValue = false)

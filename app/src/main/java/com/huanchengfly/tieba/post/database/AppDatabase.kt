@@ -8,6 +8,7 @@ import com.huanchengfly.tieba.post.models.database.Draft
 import com.huanchengfly.tieba.post.models.database.History
 import com.huanchengfly.tieba.post.models.database.ImMessage
 import com.huanchengfly.tieba.post.models.database.ImSession
+import com.huanchengfly.tieba.post.models.database.LocalFavoriteThread
 import com.huanchengfly.tieba.post.models.database.MemeEmoticon
 import com.huanchengfly.tieba.post.models.database.SearchHistory
 import com.huanchengfly.tieba.post.models.database.SearchPostHistory
@@ -28,8 +29,9 @@ import dagger.hilt.components.SingletonComponent
         MemeEmoticon::class,
         ImSession::class,
         ImMessage::class,
+        LocalFavoriteThread::class,
     ],
-    version = 42,
+    version = 43,
     exportSchema = true,
 )
 abstract class AppDatabase : RoomDatabase() {
@@ -43,6 +45,7 @@ abstract class AppDatabase : RoomDatabase() {
     abstract fun memeEmoticonDao(): MemeEmoticonDao
     abstract fun imSessionDao(): ImSessionDao
     abstract fun imMessageDao(): ImMessageDao
+    abstract fun localFavoriteThreadDao(): LocalFavoriteThreadDao
 }
 
 @EntryPoint

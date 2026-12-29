@@ -250,7 +250,7 @@ private fun HistoryItem(
                 },
             ) {
                 Text(
-                    text = DateTimeUtils.getRelativeTimeString(
+                    text = DateTimeUtils.getPostTimeString(
                         LocalContext.current,
                         info.timestamp
                     ),

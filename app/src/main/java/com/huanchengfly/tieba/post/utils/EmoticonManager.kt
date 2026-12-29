@@ -279,14 +279,36 @@ object EmoticonManager {
                     PlaceholderVerticalAlign.TextCenter
                 ),
                 children = {
-                    AsyncImage(
-                        imageUri = rememberEmoticonUri(id = id),
-                        contentDescription = stringResource(
-                            id = R.string.emoticon,
-                            getEmoticonNameById(id) ?: ""
-                        ),
-                        modifier = Modifier.size(sizePx.pxToDp().dp)
-                    )
+                    val context = LocalContext.current
+                    val drawable = remember(id) { getEmoticonDrawable(context, id) }
+                    if (drawable != null) {
+                        // 同步本地 Drawable 渲染：避免 InlineTextContent 内 Sketch 异步加载/交叉淡入导致的空白
+                        androidx.compose.foundation.Image(
+                            painter = rememberDrawablePainter(drawable = drawable),
+                            contentDescription = stringResource(
+                                id = R.string.emoticon,
+                                getEmoticonNameById(id) ?: ""
+                            ),
+                            modifier = Modifier.size(sizePx.pxToDp().dp)
+                        )
+                    } else {
+                        // 本地缓存尚未落盘时回退到贴吧 CDN 远端 URL（原实现返回 "" 导致 AsyncImage
+                        // 永不加载、占位框空白）。读取 mappingRevision 让缓存更新后触发重组重查本地。
+                        val mappingRev = mappingRevision
+                        val uri = remember(id, mappingRev) {
+                            getEmoticonUri(context, id).ifEmpty {
+                                "https://static.tieba.baidu.com/tb/editor/images/client/$id.png"
+                            }
+                        }
+                        AsyncImage(
+                            imageUri = uri,
+                            contentDescription = stringResource(
+                                id = R.string.emoticon,
+                                getEmoticonNameById(id) ?: ""
+                            ),
+                            modifier = Modifier.size(sizePx.pxToDp().dp)
+                        )
+                    }
                 }
             )
         }
@@ -457,6 +479,19 @@ object EmoticonManager {
                 }
             }
         }
+    }
+
+    /** 将服务端表情字段 (text=id, c=中文名) 转成可渲染的 #(名字) 标记，c 为空时用规范 id 兜底。 */
+    fun emoticonMarkup(id: String, name: String): String {
+        val realId = if (id == "image_emoticon") "image_emoticon1" else id
+        if (name.isNotBlank()) {
+            registerEmoticon(realId, name)
+            return "#($name)"
+        }
+        if (realId.isBlank()) return ""
+        getEmoticonNameById(realId)?.let { knownName -> return "#($knownName)" }
+        registerEmoticon(realId, realId)
+        return "#($realId)"
     }
 
     fun registerEmoticon(id: String, name: String) {

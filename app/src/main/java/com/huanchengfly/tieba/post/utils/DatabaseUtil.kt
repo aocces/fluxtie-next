@@ -71,6 +71,19 @@ object DatabaseUtil {
 
     fun getAllBlocksFlow(): Flow<List<Block>> = appDatabase.blockDao().getAllFlow()
 
+    // ── LocalFavoriteThread（本地收藏，不走官方接口） ─────────────────────
+    fun getLocalFavoriteThreadsFlow(): Flow<List<com.huanchengfly.tieba.post.models.database.LocalFavoriteThread>> =
+        appDatabase.localFavoriteThreadDao().getAllFlow()
+
+    fun getLocalFavoriteThreadIdsFlow(): Flow<List<Long>> =
+        appDatabase.localFavoriteThreadDao().getAllIdsFlow()
+
+    suspend fun upsertLocalFavoriteThread(item: com.huanchengfly.tieba.post.models.database.LocalFavoriteThread) =
+        appDatabase.localFavoriteThreadDao().upsert(item)
+
+    suspend fun deleteLocalFavoriteThread(threadId: Long) =
+        appDatabase.localFavoriteThreadDao().deleteByThreadId(threadId)
+
     suspend fun insertBlock(block: Block): Long = appDatabase.blockDao().insert(block)
 
     suspend fun deleteBlockById(id: Long) = appDatabase.blockDao().deleteById(id)

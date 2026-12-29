@@ -155,8 +155,10 @@ fun EmoticonText(
     val spacingLineHeight =
         remember(sizePx) { (sizePx + lineSpacing.value.spToPxFloat()).pxToSpFloat().sp }
     val emoticonInlineContent =
-        remember(sizePx) { EmoticonManager.getEmoticonInlineContent(sizePx * emoticonSize) }
-    val emoticonText = remember(text) { text.emoticonString }
+        remember(sizePx, emoticonSize, EmoticonManager.mappingRevision) {
+            EmoticonManager.getEmoticonInlineContent(sizePx * emoticonSize)
+        }
+    val emoticonText = remember(text, EmoticonManager.mappingRevision) { text.emoticonString }
     val memeInlineContent = remember(
         emoticonText, sizePx, EmoticonManager.memeVersion, memeStickerSize
     ) {

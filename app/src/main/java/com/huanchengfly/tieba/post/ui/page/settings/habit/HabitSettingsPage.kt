@@ -23,11 +23,11 @@ import androidx.compose.material.ExperimentalMaterialApi
 import androidx.compose.material.Icon
 import androidx.compose.material.MaterialTheme
 import androidx.compose.material.RadioButton
+import androidx.compose.material.RadioButtonDefaults
 import androidx.compose.material.Text
 import androidx.compose.material.icons.Icons
 import androidx.compose.material.icons.automirrored.outlined.BrandingWatermark
 import androidx.compose.material.icons.automirrored.outlined.ExitToApp
-import androidx.compose.material.icons.automirrored.rounded.Reply
 import androidx.compose.material.icons.automirrored.rounded.Sort
 import androidx.compose.material.icons.outlined.AddModerator
 import androidx.compose.material.icons.outlined.CalendarViewDay
@@ -68,6 +68,7 @@ import com.huanchengfly.tieba.post.ui.page.settings.components.AppearanceCard
 import com.huanchengfly.tieba.post.ui.page.settings.components.CardDivider
 import com.huanchengfly.tieba.post.ui.page.settings.components.ListSettingRow
 import com.huanchengfly.tieba.post.ui.page.settings.components.SectionLabel
+import com.huanchengfly.tieba.post.ui.page.settings.components.SettingRowLeadingIcon
 import com.huanchengfly.tieba.post.ui.page.settings.components.SwitchSettingRow
 import com.huanchengfly.tieba.post.ui.widgets.compose.BackNavigationIcon
 import com.huanchengfly.tieba.post.ui.widgets.compose.MyScaffold
@@ -137,6 +138,7 @@ fun HabitSettingsPage(
                 AppearanceCard {
                     ListSettingRow(
                         icon = Icons.Outlined.PhotoSizeSelectActual,
+                        iconBackground = Color(0xFF3482FF),
                         title = stringResource(id = R.string.title_settings_image_load_type),
                         entries = mapOf(
                             "0" to stringResource(id = R.string.title_image_load_type_smart_origin),
@@ -150,6 +152,7 @@ fun HabitSettingsPage(
                     CardDivider()
                     ListSettingRow(
                         icon = Icons.AutoMirrored.Outlined.BrandingWatermark,
+                        iconBackground = Color(0xFFFF7D00),
                         title = stringResource(id = R.string.title_settings_image_watermark),
                         entries = mapOf(
                             "0" to stringResource(id = R.string.title_image_watermark_none),
@@ -162,6 +165,7 @@ fun HabitSettingsPage(
                     CardDivider()
                     SwitchSettingRow(
                         icon = Icons.Outlined.NightsStay,
+                        iconBackground = Color(0xFF7B61FF),
                         title = stringResource(id = R.string.settings_image_darken_when_night_mode),
                         key = "imageDarkenWhenNightMode",
                         defaultValue = true,
@@ -169,6 +173,7 @@ fun HabitSettingsPage(
                     CardDivider()
                     SwitchSettingRow(
                         icon = ImageVector.vectorResource(R.drawable.ic_outline_collapse_all),
+                        iconBackground = Color(0xFF00BFA5),
                         title = stringResource(id = R.string.title_hide_media),
                         key = "hideMedia",
                         defaultValue = false,
@@ -176,6 +181,7 @@ fun HabitSettingsPage(
                     CardDivider()
                     SwitchSettingRow(
                         icon = Icons.Outlined.ImageSearch,
+                        iconBackground = Color(0xFF00A8E8),
                         title = stringResource(id = R.string.title_do_not_use_photo_picker),
                         key = "doNotUsePhotoPicker",
                         defaultValue = false,
@@ -206,6 +212,7 @@ fun HabitSettingsPage(
                     CardDivider()
                     ListSettingRow(
                         icon = Icons.Outlined.CalendarViewDay,
+                        iconBackground = Color(0xFF3482FF),
                         title = stringResource(id = R.string.title_settings_default_sort_type),
                         entries = mapOf(
                             "0" to stringResource(id = R.string.title_sort_by_reply),
@@ -217,6 +224,7 @@ fun HabitSettingsPage(
                     CardDivider()
                     ListSettingRow(
                         icon = Icons.AutoMirrored.Outlined.ExitToApp,
+                        iconBackground = Color(0xFFFF7D00),
                         title = stringResource(id = R.string.settings_forum_fab_function),
                         entries = mapOf(
                             "post" to stringResource(id = R.string.btn_post),
@@ -229,15 +237,8 @@ fun HabitSettingsPage(
                     )
                     CardDivider()
                     SwitchSettingRow(
-                        icon = Icons.AutoMirrored.Rounded.Reply,
-                        title = stringResource(id = R.string.title_predictive_back),
-                        summaryProvider = { context.getString(R.string.summary_predictive_back) },
-                        key = "predictive_back",
-                        defaultValue = true,
-                    )
-                    CardDivider()
-                    SwitchSettingRow(
                         icon = Icons.AutoMirrored.Rounded.Sort,
+                        iconBackground = Color(0xFF00A8E8),
                         title = stringResource(id = R.string.title_auto_hide_bottom_bar),
                         summary = stringResource(id = R.string.tip_auto_hide_bottom_bar_summary),
                         key = "auto_hide_bottom_bar",
@@ -246,6 +247,7 @@ fun HabitSettingsPage(
                     CardDivider()
                     SwitchSettingRow(
                         icon = Icons.Outlined.WatchLater,
+                        iconBackground = Color(0xFFFFBB0F),
                         title = stringResource(id = R.string.settings_home_page_show_history_forum),
                         key = "homePageShowHistoryForum",
                         defaultValue = true,
@@ -264,6 +266,7 @@ fun HabitSettingsPage(
                 AppearanceCard {
                     SwitchSettingRow(
                         icon = Icons.Outlined.StarOutline,
+                        iconBackground = Color(0xFFFFBB0F),
                         title = stringResource(id = R.string.settings_collect_thread_see_lz),
                         summaryOn = stringResource(id = R.string.tip_collect_thread_see_lz_on),
                         summaryOff = stringResource(id = R.string.tip_collect_thread_see_lz),
@@ -273,6 +276,7 @@ fun HabitSettingsPage(
                     CardDivider()
                     SwitchSettingRow(
                         icon = Icons.AutoMirrored.Rounded.Sort,
+                        iconBackground = Color(0xFF3482FF),
                         title = stringResource(id = R.string.settings_collect_thread_desc_sort),
                         summaryOn = stringResource(id = R.string.tip_collect_thread_desc_sort_on),
                         summaryOff = stringResource(id = R.string.tip_collect_thread_desc_sort),
@@ -293,6 +297,7 @@ fun HabitSettingsPage(
                 AppearanceCard {
                     SwitchSettingRow(
                         icon = Icons.Outlined.AddModerator,
+                        iconBackground = Color(0xFF1DCD3A),
                         title = stringResource(id = R.string.settings_incognito_mode),
                         key = "incognitoMode",
                         defaultValue = false,
@@ -300,6 +305,7 @@ fun HabitSettingsPage(
                     CardDivider()
                     SwitchSettingRow(
                         icon = Icons.Outlined.SpeakerNotesOff,
+                        iconBackground = Color(0xFFFA382E),
                         title = stringResource(id = R.string.title_hide_reply),
                         key = "hideReply",
                         defaultValue = false,
@@ -307,6 +313,7 @@ fun HabitSettingsPage(
                     CardDivider()
                     SwitchSettingRow(
                         icon = Icons.Outlined.Verified,
+                        iconBackground = Color(0xFF00BFA5),
                         title = stringResource(id = R.string.title_show_both_username_and_nickname),
                         key = "show_both_username_and_nickname",
                         defaultValue = false,
@@ -314,6 +321,7 @@ fun HabitSettingsPage(
                     CardDivider()
                     SwitchSettingRow(
                         icon = Icons.Outlined.SecurityUpdateWarning,
+                        iconBackground = Color(0xFFFF7D00),
                         title = stringResource(id = R.string.title_post_or_reply_warning),
                         key = "postOrReplyWarning",
                         defaultValue = true,
@@ -321,6 +329,7 @@ fun HabitSettingsPage(
                     CardDivider()
                     ListSettingRow(
                         icon = Icons.Outlined.Schedule,
+                        iconBackground = Color(0xFF3482FF),
                         title = stringResource(id = R.string.title_reply_send_interval),
                         entries = mapOf(
                             "0" to stringResource(id = R.string.reply_send_interval_unlimited),
@@ -360,11 +369,9 @@ private fun StartPageSelector() {
                 .fillMaxWidth()
                 .padding(start = 16.dp, end = 16.dp, top = 12.dp, bottom = 12.dp)
         ) {
-            Icon(
-                imageVector = Icons.Outlined.Home,
-                contentDescription = null,
-                tint = ExtendedTheme.colors.textSecondary,
-                modifier = Modifier.size(24.dp)
+            SettingRowLeadingIcon(
+                icon = Icons.Outlined.Home,
+                iconBackground = Color(0xFF1DCD3A),
             )
             Text(
                 text = stringResource(id = R.string.settings_default_start),
@@ -438,7 +445,14 @@ private fun StartPageOption(
             verticalAlignment = Alignment.CenterVertically,
             modifier = Modifier.fillMaxWidth()
         ) {
-            RadioButton(selected = selected, onClick = null)
+            RadioButton(
+                selected = selected,
+                onClick = null,
+                colors = RadioButtonDefaults.colors(
+                    selectedColor = ExtendedTheme.colors.primary,
+                    unselectedColor = ExtendedTheme.colors.textSecondary,
+                ),
+            )
             Spacer(modifier = Modifier.width(6.dp))
             Text(
                 text = title,

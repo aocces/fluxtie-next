@@ -5,8 +5,11 @@
     <!--
       miuix-blur 声明 minSdk 33（AGSL 运行时着色器），但内部以 isRuntimeShaderSupported()
       门控全部着色器路径；低版本设备走纯色降级分支，故此处覆盖而非抬高本项目 minSdk。
+      miuix-ui 及其传递依赖（core/squircle）声明 minSdk 24；当前仅接入其 MiuixTheme 色板与
+      CompositionLocal 样式（纯 Compose 层），未使用 platformDynamicColors / ProvideDisplayCutoutFix
+      等平台接口，故覆盖以保留 API 23 支持。
     -->
-    <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur,top.yukonga.miuix.kmp.shader" />
+    <uses-sdk tools:overrideLibrary="top.yukonga.miuix.kmp.blur,top.yukonga.miuix.kmp.shader,top.yukonga.miuix.kmp.ui,top.yukonga.miuix.kmp.core,top.yukonga.miuix.kmp.squircle" />
 
     <uses-permission android:name="android.permission.VIBRATE" />
     <uses-permission android:name="android.permission.INTERNET" />
@@ -49,6 +52,20 @@
                 android:host="unidispatch"
                 android:scheme="com.baidu.tieba" />
         </intent>
+        <!-- 分享菜单需要枚举可接收 text/plain 的应用 -->
+        <intent>
+            <action android:name="android.intent.action.SEND" />
+            <data android:mimeType="text/plain" />
+        </intent>
+        <!-- 常见社交应用包可见性兜底，确保分享选单图标与名称可读取 -->
+        <package android:name="com.tencent.mm" />
+        <package android:name="com.tencent.mobileqq" />
+        <package android:name="com.zhihu.android" />
+        <package android:name="org.telegram.messenger" />
+        <package android:name="org.telegram.group" />
+        <package android:name="com.sina.weibo" />
+        <package android:name="com.xingin.xhs" />
+        <package android:name="com.coolapk.market" />
     </queries>
 
     <application
